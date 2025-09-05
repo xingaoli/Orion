@@ -160,6 +160,8 @@ val/
 *.ipynb
 
 
-data/
-output/
-distributed/
+data
+output
+distributed
+.idea
+.vscode

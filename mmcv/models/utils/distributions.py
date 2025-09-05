@@ -123,6 +123,10 @@ class PredictModel(nn.Module):
         self.relu = nn.ReLU(inplace=True)
 
     def forward(self, x , h):
+
+        x = x.float()
+        h = h.float()
+
         x, h = self.gru(x, h)
         x = self.relu(self.linear1(x))
         x = self.relu(self.linear2(x))
