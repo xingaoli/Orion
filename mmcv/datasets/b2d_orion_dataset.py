@@ -60,7 +60,7 @@ class B2DOrionDataset(Custom3DDataset):
         self.MAPCLASSES = list(self.map_element_class.keys())
         self.NUM_MAPCLASSES = len(self.MAPCLASSES)
         self.map_eval_use_same_gt_sample_num_flag = True
-        self.map_ann_file = 'data/infos'
+        self.map_ann_file = 'data/bench2drive_full/infos'
         self.eval_cfg  = eval_cfg
         self.eval_mode = eval_mode
         with open(self.map_file,'rb') as f: 
@@ -523,7 +523,11 @@ class B2DOrionDataset(Custom3DDataset):
             sample_data = self.data_infos[i]
             gt_boxes = sample_data['gt_boxes']
             for j in range(gt_boxes.shape[0]):
-                class_name = self.NameMapping[sample_data['gt_names'][j]]
+                class_name = 1
+                if sample_data['gt_names'][j] not in self.NameMapping:
+                    class_name = sample_data['gt_names'][j]
+                else:
+                    class_name = self.NameMapping[sample_data['gt_names'][j]]
                 if not class_name in self.eval_cfg['class_range'].keys():
                     continue
                 range_x, range_y = self.eval_cfg['class_range'][class_name]
@@ -603,6 +607,13 @@ class B2DOrionDataset(Custom3DDataset):
         print('Start to convert detection format...')
         for sample_id, det in enumerate(track_iter_progress(results)):
             #pdb.set_trace()
+
+            sample_token = self.data_infos[sample_id]['folder'] + '_' + str(self.data_infos[sample_id]['frame_idx'])
+
+            # todo visulize need
+            plan_annos[sample_token] = [det['ego_fut_preds'].numpy(), det['ego_fut_cmd'].cpu().numpy(), det['ego_fut_preds_6mode'].numpy()]
+            trajs = det['trajs_3d'].numpy()
+
             annos = []
             box3d = det['boxes_3d']
             scores = det['scores_3d']
@@ -611,7 +622,7 @@ class B2DOrionDataset(Custom3DDataset):
             box_dims = box3d.dims
             box_yaw = box3d.yaw.numpy()
             box_yaw = -box_yaw - np.pi / 2
-            sample_token = self.data_infos[sample_id]['folder'] + '_' + str(self.data_infos[sample_id]['frame_idx'])
+
             for i in range(len(box3d)):
                 #import pdb;pdb.set_trace()
                 if scores[i] < score_thresh:
@@ -627,7 +638,8 @@ class B2DOrionDataset(Custom3DDataset):
                     velocity=velocity,
                     detection_name=name,
                     detection_score=scores[i].item(),
-                    attribute_name=name)
+                    attribute_name=name,
+                    fut_traj=trajs[i].tolist())
                 annos.append(nusc_anno)
             nusc_annos[sample_token] = annos
             map_pred_anno = {}
@@ -857,7 +869,7 @@ class B2DOrionDataset(Custom3DDataset):
         # NOTE: print planning metric
         print('\n')
         print('-------------- Planning --------------')
-        metric_dict = None
+        metric_dict = copy.deepcopy(results[0]['metric_results'])
         num_valid = 0
         for res in results:
             if res['metric_results']['fut_valid_flag']:
@@ -871,7 +883,10 @@ class B2DOrionDataset(Custom3DDataset):
                     metric_dict[k] += res['metric_results'][k]
         
         for k in metric_dict:
-            metric_dict[k] = metric_dict[k] / num_valid
+            if num_valid == 0:
+                metric_dict[k] = 0
+            else:
+                metric_dict[k] = metric_dict[k] / num_valid
             print("{}:{}".format(k, metric_dict[k]))
 
         if isinstance(result_files, dict):
