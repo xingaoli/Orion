@@ -8,9 +8,9 @@ from tqdm import tqdm
 def main():
     # 配置路径参数
     config = {
-        "B2D_DATA_ROOT": "data/bench2drive_full/bench2drive",
-        "B2D_MAP_ROOT": "data/bench2drive_full/bench2drive/maps",
-        "B2D_INFO_ROOT": "data/bench2drive_full/infos",
+        "B2D_DATA_ROOT": "data/bench2drive_mini/bench2drive",
+        "B2D_MAP_ROOT": "data/bench2drive_mini/bench2drive/maps",
+        "B2D_INFO_ROOT": "data/bench2drive_mini/infos",
         "OUT_DIR": "output/format_data",
     }
 
@@ -33,13 +33,12 @@ def main():
         config["B2D_GT_INFOS_FILE"] = "b2d_infos_val.pkl"
         config["B2D_GT_INFOS_VIS"] = "b2d_infos_val_vis_format.pkl"
 
-        # 添加感兴趣的id参数
-        config["B2D_GT_INFOS_VIS_W_ID"] = "b2d_infos_val_vis_format_w_id.pkl"
-
         # 可视化GT数据参数
         config["B2D_BIG_MAP_INFOS"] = f"{config['B2D_INFO_ROOT']}/b2d_map_infos.pkl"
         config["VIS_SAVE_PATH"] = f"{config['INFOS_OUT_DIR']}/visualization_gt"
-        config["VIS_MODE"] = "gt"
+
+        # 添加感兴趣的id参数
+        config["B2D_GT_INFOS_VIS_W_ID"] = "b2d_infos_val_vis_format_w_id.pkl"
 
         # 创建输出目录
         os.makedirs(config["INFOS_OUT_DIR"], exist_ok=True)
@@ -63,20 +62,19 @@ def main():
                 f"--gt_path={config['INFOS_OUT_DIR']}/{config['B2D_GT_INFOS_FILE']}",
                 f"--save_path={config['INFOS_OUT_DIR']}/{config['B2D_GT_INFOS_VIS']}"
             ],
+            # # 可视化GT数据
+            # [
+            #     "python", "adzoo/vad/analysis_tools/visualization_b2d_gt.py",
+            #     f"--data_info_vis_path={config['INFOS_OUT_DIR']}/{config['B2D_GT_INFOS_VIS']}",
+            #     f"--big_map_info_path={config['B2D_BIG_MAP_INFOS']}",
+            #     f"--save_path={config['VIS_SAVE_PATH']}"
+            # ],
             # 添加感兴趣的ID
             [
                 "python", "adzoo/orion/analysis_tools/wrapper_get_interested_id.py",
                 f"--input_path={config['INFOS_OUT_DIR']}/{config['B2D_GT_INFOS_VIS']}",
                 f"--output_path={config['INFOS_OUT_DIR']}/{config['B2D_GT_INFOS_VIS_W_ID']}"
-            ],
-            # 可视化GT数据
-            [
-                "python", "adzoo/orion/analysis_tools/visualization_custom.py",
-                f"--data_info_vis_path={config['INFOS_OUT_DIR']}/{config['B2D_GT_INFOS_VIS']}",
-                f"--big_map_info_path={config['B2D_BIG_MAP_INFOS']}",
-                f"--save_path={config['VIS_SAVE_PATH']}",
-                f"--vis_mode={config['VIS_MODE']}",
-            ],
+            ]
         ]
 
         for idx, cmd in enumerate(commands):
