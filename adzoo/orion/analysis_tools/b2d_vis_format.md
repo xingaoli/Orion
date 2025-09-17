@@ -61,6 +61,8 @@
         - gt_fut_masks # [b, 6]
         - attr_labels # [b, 12+6+1+9+6]: fut_trajs, fut_mask, fut_goal, agent_lcf_feat, future_yaw_offset
         - interested_id # 这一帧感兴趣目标的全局id
+    - text # QA相关注释，列表中每一项是一个字典，包含了一条QA（仅VLA模型有这一条）
+        - {Q: str, A: [str]}
 ```
 ## HD-Map Data Structure
 ``` shell
@@ -113,7 +115,8 @@ IMU： 前左上
         - gt_bboxes_3d # [b, 9]：x, y, z, w, l, h, yaw, vx, vy. 其中yaw是SECOND格式的，真实的与lidar的x轴夹角要取反再减90度
         - gt_names
         - gt_fut_trajs # [b, 6, 6, 2]，未来6帧(3s)的多模态轨迹，是offset形式，获取实际的轨迹需要cumsum一下
-    - text # QA相关，列表中每一项包含了一条QA（仅VLA模型有这一条）
+    - text # QA相关注释，列表中每一项是一个字典，包含了一条QA（仅VLA模型有这一条）
+        - {Q: str, A: [str]}
 ```
 
 **metrics.pkl**
