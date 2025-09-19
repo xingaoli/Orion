@@ -91,6 +91,13 @@ def parse_args():
         default='none',
         help='job launcher')
     parser.add_argument('--local-rank', type=int, default=0)
+
+    parser.add_argument(
+        '--scenario_name',
+        type=str,
+        help='evaluation metrics, which depends on the dataset, e.g., "bbox",'
+        ' "segm", "proposal" for COCO, and "mAP", "recall" for PASCAL VOC')
+
     args = parser.parse_args()
     if 'LOCAL_RANK' not in os.environ:
         os.environ['LOCAL_RANK'] = str(args.local_rank)
@@ -223,6 +230,13 @@ def main():
         raise ValueError('The output file must be a pkl file.')
 
     cfg = Config.fromfile(args.config)
+
+    if args.scenario_name:
+        scenario_name = args.scenario_name
+        print(scenario_name)
+        cfg.data.test['ann_file'] = "output/format_data/v1/" + scenario_name + f"/b2d_infos_val.pkl"
+        cfg.pred_results_root = "output/format_data/v1/" + scenario_name + f"/results"
+
     if args.cfg_options is not None:
         cfg.merge_from_dict(args.cfg_options)
     # import modules from string list.
