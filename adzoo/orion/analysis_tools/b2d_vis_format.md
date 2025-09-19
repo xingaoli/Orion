@@ -23,7 +23,7 @@
                 - 00000.jpg
 ```
 
-## GT Anno Structure
+### GT Anno Structure
 **TODO: GT注释文件b2d_infos.pkl是一个列表，每一项代表了一帧的注释。
 注释里涉及的坐标基本都是已经转到了lidar坐标系下，例如边界框，轨迹等，在可视化时直接画就行。
 后续可能会新增字段。**
@@ -64,7 +64,7 @@
     - text # QA相关注释，列表中每一项是一个字典，包含了一条QA（仅VLA模型有这一条）
         - {Q: str, A: [str]}
 ```
-## HD-Map Data Structure
+### HD-Map Data Structure
 ``` shell
   # b2d_map_infos.pkl包含了所有地图的信息。最外层是一个dict，键值是每个地图的名字
   - town_id  # CARLA town id
@@ -103,7 +103,7 @@ IMU： 前左上
         - results.pkl # 预测结果文件
 ```
 
-## Anno Structure
+### Anno Structure
 **results.pkl**
 ``` shell
     - scene_token
@@ -142,4 +142,29 @@ IMU： 前左上
         - mean_planning_L2_1s
         - mean_planning_L2_2s
         - mean_planning_L2_3s
+```
+
+## Heatmap Data structure
+这个热力图数据后续不一定会继续提供，仅此次展示使用
+
+``` python
+- heatmap/
+    - scenario_name/Town[id]_route[id]_weather[id]/
+        - anno
+            - text_infos.json # heatmap的问答信息，这里是json格式方便查看
+        - camera
+            - rgb_front
+                - 00058.jpg # heatmap图片文件
+```
+
+### Anno Structure
+**text_info.json**
+``` shell
+    - scene_token
+    - sample_token # 场景中当前帧的标识，不连续，仅某些帧会有热力图进行问答
+    - frame_idx # 当前帧idx
+    - timestamp # 时间辍
+    - data_path # 对应的热力图文件路径
+    - text # QA相关注释，列表中每一项是一个字典，这里只有一项，对应了这个热力图的一个问答对
+        - {Q: str, A: str}
 ```
