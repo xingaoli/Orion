@@ -52,7 +52,7 @@
             - lidar2cam # lidar到此camera的变换
             - lidar2img # lidar到此camera像素坐标系的变换
         - LIDAR_TOP
-            - map_pts_world2lidar # world坐标系到lidar坐标系的变换，注意这里这个变换是专门用来将全局坐标下的地图点转到lidar坐标系的，其它需要从global->lidar请使用ego2global和lidar2ego获取。
+            - map_pts_world2lidar # map(carla世界坐标系，左手系)坐标系到lidar坐标系的变换，注意计算自车的global不能用这个。
             - lidar2ego # lidar到自车坐标系的变换
     - gt_boxes_anno_info
         - gt_bboxes_3d # [b, 10]：x, y, z, w, l, h, yaw, vx, vy, gt_id. 其中yaw是SECOND格式的，真实的与lidar的x轴夹角要取反再减90度
