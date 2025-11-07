@@ -234,5 +234,6 @@ def main():
 
 
 if __name__ == '__main__':
+    # 有风险，如果后续开发多进程出现死锁，可能就是这个启动模式造成的，留意下
     torch.multiprocessing.set_start_method('fork', force=True) # 多进程启动
     main()

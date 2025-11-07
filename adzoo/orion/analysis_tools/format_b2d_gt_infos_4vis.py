@@ -353,7 +353,7 @@ def get_items(index):
     '''fix bug'''
     ego_lcf_feat[0:2] = input_dict['ego2global_translation'][0:2]  # vad是自车速度分解到正北、正东两个方向
     ####################################################
-    ego_lcf_feat[2:4] = input_dict['ego_accel'][2:4]  # 自车速度，IMU坐标系三个加速度分量
+    ego_lcf_feat[2:4] = input_dict['ego_accel'][0:2]  # 自车速度，IMU坐标系三个加速度分量
     ego_lcf_feat[4] = input_dict['ego_rotation_rate'][-1]  # yaw角的角速度
     ego_lcf_feat[5] = info['ego_size'][1]  # length
     ego_lcf_feat[6] = info['ego_size'][0]  # width

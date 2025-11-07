@@ -236,7 +236,9 @@ def main():
         print(scenario_name)
         cfg.data.test['ann_file'] = "output/format_data/v1/" + scenario_name + f"/b2d_infos_val.pkl"
         cfg.pred_results_root = "output/format_data/v1/" + scenario_name + f"/results"
-
+    else:
+        raise "must set scenario_name for single scenario test"
+    
     if args.cfg_options is not None:
         cfg.merge_from_dict(args.cfg_options)
     # import modules from string list.

@@ -89,6 +89,8 @@ class GradientCumulativeOptimizerHook(OptimizerHook):
                 'some iters is lost and the result may be influenced slightly.'
             )
 
+        # 这里提到batch_norm不准，那之前DDP的时候，一张卡batch_size1，4张卡的batch_norm是按1算还是4？
+        # 如果是1好像没啥区别的样子。又或者现在都用LayerNorm和GroupNorm了？有空研究下
         if self.has_batch_norm(runner.model) and self.cumulative_iters > 1:
             runner.logger.warning(
                 'GradientCumulativeOptimizerHook may slightly decrease '
@@ -216,6 +218,9 @@ if (digit_version(TORCH_VERSION) >= digit_version('1.6.0')):
             4. Call optimizer.step() and update scale factor.
             5. Save loss_scaler state_dict for resume purpose.
             """
+
+            # 一会儿设置多GPU加速训练时，很可能就要在这里接管优化器，需要注意
+            
             # clear grads of last iteration
             runner.model.zero_grad()
             runner.optimizer.zero_grad()
@@ -542,3 +547,57 @@ class CustomFp16OptimizerHook(Fp16OptimizerHook):
                 runner.model.module.fp16_enabled = v
             else:
                 runner.model.module._modules[module_name].fp16_enabled = v
+
+
+@HOOKS.register_module()
+class FSDPFp16OptimizerHook(Fp16OptimizerHook):
+    """Fp16OptimizerHook with FSDP-compatible gradient clipping."""
+
+    def clip_grads(self, params):
+        # params 是 runner.model.parameters()，但我们不直接用它
+        # 而是从 runner.model 调用 FSDP 的 clip_grad_norm_
+        if hasattr(self._model_for_clip, 'clip_grad_norm_'):
+            # FSDP 模型自带 clip_grad_norm_ 方法
+            return self._model_for_clip.clip_grad_norm_(**self.grad_clip)
+        else:
+            # 回退到标准实现（兼容非 FSDP 模型）
+            from torch.nn.utils import clip_grad
+            filtered_params = list(
+                filter(lambda p: p.requires_grad and p.grad is not None, params)
+            )
+            if filtered_params:
+                return clip_grad.clip_grad_norm_(filtered_params, **self.grad_clip)
+            return None
+
+    def after_train_iter(self, runner):
+        # 临时保存 model 引用，供 clip_grads 使用
+        self._model_for_clip = runner.model
+        super().after_train_iter(runner)
+        del self._model_for_clip
+
+
+@HOOKS.register_module()
+class FSDPGradientCumulativeFp16OptimizerHook(GradientCumulativeFp16OptimizerHook):
+    """Fp16OptimizerHook with FSDP-compatible gradient clipping."""
+
+    def clip_grads(self, params):
+        # params 是 runner.model.parameters()，但我们不直接用它
+        # 而是从 runner.model 调用 FSDP 的 clip_grad_norm_
+        if hasattr(self._model_for_clip, 'clip_grad_norm_'):
+            # FSDP 模型自带 clip_grad_norm_ 方法
+            return self._model_for_clip.clip_grad_norm_(**self.grad_clip)
+        else:
+            # 回退到标准实现（兼容非 FSDP 模型）
+            from torch.nn.utils import clip_grad
+            filtered_params = list(
+                filter(lambda p: p.requires_grad and p.grad is not None, params)
+            )
+            if filtered_params:
+                return clip_grad.clip_grad_norm_(filtered_params, **self.grad_clip)
+            return None
+
+    def after_train_iter(self, runner):
+        # 临时保存 model 引用，供 clip_grads 使用
+        self._model_for_clip = runner.model
+        super().after_train_iter(runner)
+        del self._model_for_clip

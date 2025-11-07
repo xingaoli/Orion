@@ -19,7 +19,7 @@ from nuscenes.utils.data_classes import Box
 from nuscenes.eval.common.data_classes import EvalBoxes, EvalBox
 from shapely.geometry import LineString
 from mmcv.core.bbox.structures.nuscenes_box import CustomNuscenesBox, CustomDetectionBox, color_map
-from mmcv.datasets.nuscenes_vad_dataset import LiDARInstanceLines
+from mmcv.datasets.map_utils.struct import LiDARInstanceLines
 
 # TODO: whether to rotate traj
 def boxes_to_sensor(boxes: List[EvalBox], pose_record: Dict, cs_record: Dict):
@@ -269,14 +269,19 @@ def visualize_sample(sample_token: str,
     plt.savefig(savepath+'/bev_pred.png', bbox_inches='tight', dpi=200)
     plt.close()
 
-def lidar_render(sample_token, data, out_path=None, traj_use_perstep_offset=True):
+def lidar_render(sample_token, data, out_path=None, pred_data=None, traj_use_perstep_offset=True):
     bbox_gt_list = []
+
     sample_id = sample_token_list.index(sample_token)
     one_sample_gt_anno = data[sample_id]['gt_boxes_anno_info']
     gt_boxes_3d = one_sample_gt_anno['gt_bboxes_3d']
 
+    if pred_data is not None:
+        one_sample_gt_anno = pred_data[sample_id]['pred_boxes_anno_info']
+        gt_boxes_3d = one_sample_gt_anno['gt_bboxes_3d']
+
     for idx in range(len(gt_boxes_3d)):
-        gt_fut_trajs, gt_fut_masks = one_sample_gt_anno['gt_fut_trajs'], one_sample_gt_anno['gt_fut_masks']
+        gt_fut_trajs = one_sample_gt_anno['gt_fut_trajs']
 
         bbox_gt_list.append(CustomDetectionBox(
             sample_token=sample_token,
@@ -293,7 +298,13 @@ def lidar_render(sample_token, data, out_path=None, traj_use_perstep_offset=True
             detection_score=-1.0 if 'detection_score' not in one_sample_gt_anno else float(one_sample_gt_anno['detection_score'][idx]),
             attribute_name=''))
 
-    gt_maps = get_gt_vec_maps(sample_id)
+    if pred_data is not None and 'pred_map_anno_info' in pred_data:
+        pass
+    else:
+        if pred_data is not None:
+            gt_maps = get_gt_vec_maps(sample_token_list_gt.index(sample_token_list[sample_id]))
+        else:    
+            gt_maps = get_gt_vec_maps(sample_id)
 
     gt_annotations = EvalBoxes()
     gt_annotations.add_boxes(sample_token, bbox_gt_list)
@@ -304,9 +315,10 @@ def render_sample_data(
         sample_token: str,
         out_path: str,
         vis_data,
+        pred_data,
         traj_use_perstep_offset: bool = True
       ) -> None:
-    lidar_render(sample_token, data=vis_data, out_path=out_path, traj_use_perstep_offset=traj_use_perstep_offset)
+    lidar_render(sample_token, data=vis_data, out_path=out_path, pred_data=pred_data, traj_use_perstep_offset=traj_use_perstep_offset)
 
 def parse_args():
     parser = argparse.ArgumentParser(description='Visualize VAD predictions')
@@ -314,26 +326,29 @@ def parse_args():
     parser.add_argument('--data_info_vis_path', help='inference result file path')
     parser.add_argument('--big_map_info_path', help='inference result file path')
     parser.add_argument('--save_path', help='the dir to save visualization results')
+    parser.add_argument('--vis_mode', help='the dir to save visualization results')
+
     args = parser.parse_args()
     return args
 
 if __name__ == '__main__':
     args = parse_args()
-    gt_data_info_vis_format_path = args.data_info_vis_path
-    big_map_info_path = args.big_map_info_path
-    out_path = args.save_path
 
-    bench2drive_mini_anno_path_prefix = 'data/bench2drive_mini'
-    bench2drive_mini_img_path_prefix = 'data/bench2drive_mini/bench2drive'
+    out_path = args.save_path
+    big_map_info_path = args.big_map_info_path
+    bench2drive_mini_img_path_prefix = 'data/bench2drive_full/bench2drive'
+
+    gt_data_info_vis_format_path = args.data_info_vis_path
     anno = pickle.load(open(gt_data_info_vis_format_path, 'rb'))
     sample_token_list = [v['sample_token'] for v in anno]
     map_anno = pickle.load(open(big_map_info_path, 'rb'))
 
-    # do not consider pred
-    # if args.result_path != '':
-    #     inference_result_path = args.result_path
-    #     bevformer_results = mmcv.fileio.io.load(inference_result_path)
-    #     sample_token_list = list(bevformer_results['results'].keys())
+    pred_results = None
+    if args.vis_mode == 'pred':
+        inference_result_path = args.result_path
+        pred_results = pickle.load(open(inference_result_path, 'rb'))
+        sample_token_list_gt = sample_token_list
+        sample_token_list = [v['sample_token'] for v in pred_results]
 
     imgs = []
     fourcc = cv2.VideoWriter_fourcc('m', 'p', '4', 'v')
@@ -342,11 +357,21 @@ if __name__ == '__main__':
     mmcv.mkdir_or_exist(out_path)
     print(f"确保目录已创建: {out_path}")
 
-    video = cv2.VideoWriter(video_path, fourcc, 10, (2933, 800), True)
+    # 1. 定义要添加的白色区域的高度和文本内容
+    bottom_panel_height = 400  # 您可以根据需要调整这个高度
+    video = cv2.VideoWriter(video_path, fourcc, 10, (2933, 800+bottom_panel_height), True)
     for id in tqdm(range(len(sample_token_list))):
+        
+        if args.vis_mode == 'pred':
+            gt_id = sample_token_list_gt.index(sample_token_list[id])
+        else:
+            gt_id = id
+
         render_sample_data(sample_token_list[id],
                            vis_data=anno,
-                           out_path=out_path)
+                           out_path=out_path,
+                           pred_data=pred_results)
+
         pred_path = osp.join(out_path, 'bev_pred.png')
         pred_img = cv2.imread(pred_path)
         os.remove(pred_path)
@@ -363,7 +388,7 @@ if __name__ == '__main__':
 
         cam_imgs = []
         for cam in cams:
-            data_path = anno[id]['sensors'][cam]['data_path']
+            data_path = anno[gt_id]['sensors'][cam]['data_path']
             data_path = f'{bench2drive_mini_img_path_prefix}/{data_path}'
             data = Image.open(data_path)
             # Show image.
@@ -371,8 +396,8 @@ if __name__ == '__main__':
             ax.imshow(data)
 
             if cam == 'CAM_FRONT' or cam == 'TOP_DOWN':
-                plan_cmd = np.argmax(anno[id]['ego_fut_cmd'])
-                plan_traj = np.array(anno[id]['ego_fut_trajs'])
+                plan_cmd = np.argmax(anno[gt_id]['ego_fut_cmd'])
+                plan_traj = np.array(anno[gt_id]['ego_fut_trajs'])
                 plan_traj[abs(plan_traj) < 0.01] = 0.0
                 plan_traj = plan_traj.cumsum(axis=0)
                 plan_traj = np.concatenate((
@@ -388,7 +413,7 @@ if __name__ == '__main__':
                 plan_traj[0, 2] = -1.0
                 plan_traj[0, 3] = 1.0
 
-                lidar2img_rt = anno[id]['sensors'][cam]['lidar2img']
+                lidar2img_rt = anno[gt_id]['sensors'][cam]['lidar2img']
                 plan_traj = lidar2img_rt @ plan_traj.T
                 plan_traj = plan_traj[0:2, ...] / np.maximum(
                     plan_traj[2:3, ...], np.ones_like(plan_traj[2:3, ...]) * 1e-5)
@@ -438,7 +463,7 @@ if __name__ == '__main__':
             cam_imgs.append(cam_img)
 
         # carla里的6种命令，-1：VOID 1：left 2：right 3：straight 4：lanefollow  5：changelaneleft 6：changelaneright
-        plan_cmd_name = anno[id]['ego_fut_cmd_name']
+        plan_cmd_name = anno[gt_id]['ego_fut_cmd_name']
         pred_img = cv2.copyMakeBorder(pred_img, 10, 10, 10, 10, cv2.BORDER_CONSTANT, None, value = 0)
         # font
         font = cv2.FONT_HERSHEY_SIMPLEX
@@ -464,7 +489,62 @@ if __name__ == '__main__':
         cam_img = cv2.resize(cam_img, size)
         vis_img = cv2.hconcat([cam_img, sample_img])
 
-        video.write(vis_img)
+
+        default_texts = [
+            "Q1: This is a text question",
+            "A1: OK.",
+            "Q2: This is a text question",
+            "A2: OK."
+        ]  # 替换为您的QA对
+
+        if args.vis_mode == 'gt' and 'text' in anno[gt_id]:
+            texts = []
+            for d in anno['text']:
+                for k, v in d.items():
+                    if k == 'Q':
+                        texts.append('Q:' + v)
+                    elif k == 'A':
+                        texts.append('A:' + v[0])
+        elif args.vis_mode == 'pred' and 'text' in pred_results[id]:
+            texts = []
+            for d in pred_results[id]['text']:
+                for k, v in d.items():
+                    if k == 'Q':
+                        texts.append('Q:' + v)
+                    elif k == 'A':
+                        texts.append('A:' + v[0])
+        else:
+            texts = default_texts
+
+        # 2. 创建新的画布（高度为原高 + 面板高，宽度不变）
+        new_height = vis_img.shape[0] + bottom_panel_height
+        new_width = vis_img.shape[1]
+        # 创建一个新的白色背景图像
+        new_image = np.ones((new_height, new_width, 3), dtype=np.uint8) * 255
+        # 将原图粘贴到新图像的顶部
+        new_image[0:vis_img.shape[0], 0:vis_img.shape[1]] = vis_img
+
+        # 3. 设置文本参数
+        font = cv2.FONT_HERSHEY_SIMPLEX
+        font_scale = 0.8  # 字体大小，根据您的需求调整
+        font_color = (0, 0, 0)  # 黑色
+        line_type = 2  # 线宽
+
+        # 计算文本的起始位置（从白色面板的顶部开始）
+        text_start_x = 50
+        text_start_y = vis_img.shape[0] + 50  # 从原图底部往下50像素开始
+        line_height = 45  # 行高，根据字体大小调整
+
+        # 4. 逐个绘制文本行
+        for i, text in enumerate(texts):
+            y = text_start_y + i * line_height
+            if text.startswith('Q'):
+                color = (0, 0, 255)  # 红色问题
+            else:
+                color = (0, 100, 0)  # 深绿色答案
+            cv2.putText(new_image, text, (text_start_x, y), font, font_scale, color, line_type)
+
+        video.write(new_image)
     
     video.release()
     cv2.destroyAllWindows()
