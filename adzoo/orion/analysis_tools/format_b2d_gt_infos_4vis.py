@@ -343,7 +343,7 @@ def get_items(index):
     can_bus[:3] = input_dict['ego2global_translation']  # 自车相对global位移
     can_bus[3:7] = list(rotation)  # 自车相对global旋转
     can_bus[7:10] = input_dict['ego_vel']  # 自车线性速度，只有第一维有值，vad中这三维在[13:16]
-    can_bus[10:13] = input_dict['ego_accel']  # 自车速度，IMU坐标系三个加速度分量
+    can_bus[10:13] = input_dict['ego_accel']  # 加速度，IMU坐标系三个加速度分量
     can_bus[13:16] = input_dict['ego_rotation_rate']  # 角速度，yaw速度就是与正东方向夹角的变化率
     can_bus[16] = yaw  # 自车车头与正东方向的夹角
     can_bus[17] = yaw_in_degree  # 自车车头与正东方向的夹角，弧度制
@@ -353,7 +353,7 @@ def get_items(index):
     '''fix bug'''
     ego_lcf_feat[0:2] = input_dict['ego2global_translation'][0:2]  # vad是自车速度分解到正北、正东两个方向
     ####################################################
-    ego_lcf_feat[2:4] = input_dict['ego_accel'][2:4]  # 自车速度，IMU坐标系三个加速度分量
+    ego_lcf_feat[2:4] = input_dict['ego_accel'][0:2]  # 加速度，IMU坐标系三个加速度分量
     ego_lcf_feat[4] = input_dict['ego_rotation_rate'][-1]  # yaw角的角速度
     ego_lcf_feat[5] = info['ego_size'][1]  # length
     ego_lcf_feat[6] = info['ego_size'][0]  # width
