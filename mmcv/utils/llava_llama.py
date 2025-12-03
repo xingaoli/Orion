@@ -298,6 +298,8 @@ class LlavaLlamaForCausalLM(LlamaForCausalLM, LlavaMetaForCausalLM):
             if not isinstance(self.config.waypoint_token_idx, list):
                 loc_positions = ( (new_input_ids == self.config.waypoint_token_idx))
                 selected_hidden_states = hidden_states[loc_positions.to(device = hidden_states.device)]
+                # fix bug
+                selected_hidden_states = selected_hidden_states[None, -1, :]
             else:
                 loc_positions_list = []
                 for new_id in new_input_ids:

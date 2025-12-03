@@ -3,7 +3,7 @@ import pickle
 import shutil
 import tempfile
 import time
-
+import random
 import torch
 import torch.distributed as dist
 from mmcv.image import tensor2imgs
@@ -61,8 +61,27 @@ def custom_multi_gpu_test(model, data_loader, tmpdir=None, gpu_collect=False):
         prog_bar = ProgressBar(len(dataset))
     time.sleep(2)  # This line can prevent deadlock problem in some cases.
     have_mask = False
+    
+    # random select some sample from this senario to test
+    # use one gpu, multi gpu may cause error!
+    is_random_select = False
+    
+    random_list = None
+    if is_random_select:
+        select_idx = 0
+        select_num = 10
+        random_list = np.sort(random.sample(range(len(data_loader)), select_num))
+    
     for i, data in enumerate(data_loader):
         with torch.no_grad():
+            if is_random_select:
+                if select_idx < select_num:
+                    if not i == random_list[select_idx]:
+                        continue
+                    select_idx += 1
+                else:
+                    break
+
             result = model(data,return_loss=False)
             # encode mask results
             if isinstance(result, dict):
@@ -80,6 +99,9 @@ def custom_multi_gpu_test(model, data_loader, tmpdir=None, gpu_collect=False):
         if rank == 0:
             for _ in range(batch_size * world_size):
                 prog_bar.update()
+
+        
+        
     # collect results from all ranks
     if gpu_collect:
         bbox_results = collect_results_gpu(bbox_results, len(dataset))
@@ -88,7 +110,7 @@ def custom_multi_gpu_test(model, data_loader, tmpdir=None, gpu_collect=False):
         else:
             mask_results = None
     else:
-        bbox_results = collect_results_cpu(bbox_results, len(dataset), tmpdir)
+        bbox_results = collect_results_cpu(bbox_results, len(dataset), tmpdir, random_list)
         tmpdir = tmpdir+'_mask' if tmpdir is not None else None
         if have_mask:
             mask_results = collect_results_cpu(mask_results, len(dataset), tmpdir)
@@ -98,7 +120,7 @@ def custom_multi_gpu_test(model, data_loader, tmpdir=None, gpu_collect=False):
     return {'bbox_results': bbox_results, 'mask_results': mask_results}
 
 
-def collect_results_cpu(result_part, size, tmpdir=None):
+def collect_results_cpu(result_part, size, tmpdir=None, random_list=None):
     rank, world_size = get_dist_info()
     # create a tmp dir if it is not specified
     if tmpdir is None:
@@ -140,6 +162,11 @@ def collect_results_cpu(result_part, size, tmpdir=None):
             ordered_results.extend(list(res))
         # the dataloader may pad some samples
         ordered_results = ordered_results[:size]
+
+        if random_list is not None:
+            for seq_idx, sample_idx in enumerate(random_list):
+                ordered_results[seq_idx]['sample_idx'] = sample_idx
+
         # remove tmp dir
         shutil.rmtree(tmpdir)
         return ordered_results

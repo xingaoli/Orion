@@ -27,6 +27,35 @@ from mmcv.datasets import build_dataloader
 from mmcv.core.evaluation.eval_hooks import CustomDistEvalHook
 from adzoo.orion.apis.test import custom_multi_gpu_test
 
+# fsdp
+from torch.distributed.fsdp import FullyShardedDataParallel as FSDP
+from torch.distributed.fsdp.fully_sharded_data_parallel import ShardingStrategy
+from torch.distributed.fsdp.wrap import size_based_auto_wrap_policy
+import functools
+
+def wrap_model_with_fsdp(model, cfg):
+    """Wrap model with FSDP for ZeRO-3 training."""
+
+    # 2. 定义自动包装策略（按参数量大小分片）
+    # 通常 100M 参数为一个分片单元（可根据模型调整）
+    min_num_params = 1e8  # 100M
+    auto_wrap_policy = functools.partial(
+        size_based_auto_wrap_policy, min_num_params=min_num_params
+    )
+
+    # 3. 执行 FSDP 包装 
+    fsdp_model = FSDP(
+        model,
+        sharding_strategy=ShardingStrategy.FULL_SHARD,  # ZeRO-3
+        mixed_precision=None,
+        auto_wrap_policy=auto_wrap_policy,
+        device_id=torch.cuda.current_device(),  # 关键：指定当前 GPU
+        sync_module_states=True,  # 确保所有 rank 的模型初始状态一致
+        use_orig_params=True,     # 允许直接访问原始参数（兼容部分 hook）
+    )
+    return fsdp_model
+
+
 def custom_train_detector(model,
                    dataset,
                    cfg,
@@ -67,8 +96,27 @@ def custom_train_detector(model,
             runner_type=cfg.runner
         ) for ds in dataset
     ]
-    
-    if distributed:
+
+    # 遍历所有参数，仅保留 map_head 相关参数可训练
+    # for name, param in model.named_parameters():
+    #     if 'map_head.cls_branches' in name:  # 非目标参数
+    #         param.requires_grad = True
+    #     else:
+    #         param.requires_grad = False
+    #     elif 'map_head' in name:
+    #         param.requires_grad = False
+    #     elif 'pts_head' in name:
+    #         param.requires_grad = False
+    #     # elif 'pts_bbox_head' in name:
+    #     #     param.requires_grad = False
+
+
+    if dist.get_rank() == 0:
+        print(f"Original model params: {sum(p.numel() for p in model.parameters()) / 1e9:.2f}B")
+
+    if cfg.use_fsdp:
+        model = wrap_model_with_fsdp(model, cfg)
+    elif distributed:
         find_unused_parameters = cfg.get('find_unused_parameters', False)
         # Sets the `find_unused_parameters` parameter in
         # torch.nn.parallel.DistributedDataParallel
@@ -89,7 +137,17 @@ def custom_train_detector(model,
         if eval_model is not None:
             eval_model = DataParallel(
                 eval_model.cuda(cfg.gpu_ids[0]), device_ids=cfg.gpu_ids)
-            
+
+    # FSDP 包装后
+    if cfg.use_fsdp:
+        if isinstance(model, FSDP):
+            print(f"[Rank {dist.get_rank()}] FSDP wrapped, sharded params: {sum(p.numel() for p in model.parameters()) / 1e9:.2f}B")
+
+    # 检查参数冻结情况
+    trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    print(f"可训练参数总数: {trainable_params}")
+    # time.sleep(2)
+
     optimizer = build_optimizer(model, cfg.optimizer)
 
     if 'runner' not in cfg:
@@ -125,6 +183,14 @@ def custom_train_detector(model,
 
     runner.timestamp = timestamp
 
+    # 在 runner.run() 之前
+    if dist.get_rank() == 0:
+        print(f"Optimizer param groups: {len(runner.optimizer.param_groups)}")
+        total_opt_params = sum(
+            p.numel() for group in runner.optimizer.param_groups for p in group['params']
+        )
+        print(f"Optimizer managing {total_opt_params / 1e9:.2f}B params")
+    
     # fp16 setting
     fp16_cfg = cfg.get('fp16', None)
     if fp16_cfg is not None:
@@ -133,7 +199,10 @@ def custom_train_detector(model,
     elif distributed and 'type' not in cfg.optimizer_config:
         optimizer_config = OptimizerHook(**cfg.optimizer_config)
     else:
-        optimizer_config = cfg.optimizer_config
+        if cfg.use_fsdp:
+            optimizer_config = dict(type='FSDPFp16OptimizerHook', loss_scale='dynamic', grad_clip=dict(max_norm=35, norm_type=2))
+        else:
+            optimizer_config = cfg.optimizer_config
 
     # register hooks
     runner.register_training_hooks(cfg.lr_config, optimizer_config,
@@ -186,6 +255,8 @@ def custom_train_detector(model,
     if cfg.resume_from:
         runner.resume(cfg.resume_from)
     elif cfg.load_from:
+        # 这里测试FSDP时如果load了非shard的权重会自动gather所有的权重到本地GPU，会超显存，因为一张4090
+        # 存不下float32的7B模型；但是这个问题使用H800就不存在了，所以没必要解决。如果要解决就是这里要load shard格式的权重
         runner.load_checkpoint(cfg.load_from)
     runner.run(data_loaders, cfg.workflow)
 
