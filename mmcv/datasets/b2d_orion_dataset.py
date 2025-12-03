@@ -585,7 +585,7 @@ class B2DOrionDataset(Custom3DDataset):
         else:
             print(f'{self.map_ann_file} exist, not update')
 
-    def _format_bbox(self, results, jsonfile_prefix=None, score_thresh=0.2):
+    def _format_bbox(self, results, jsonfile_prefix=None, score_thresh=0.2, sample_idx=None):
         """Convert the results to the standard format.
 
         Args:
@@ -608,7 +608,10 @@ class B2DOrionDataset(Custom3DDataset):
         for sample_id, det in enumerate(track_iter_progress(results)):
             #pdb.set_trace()
 
-            sample_token = self.data_infos[sample_id]['folder'] + '_' + str(self.data_infos[sample_id]['frame_idx'])
+            if sample_idx is not None:
+                sample_token = self.data_infos[sample_idx[sample_id]]['folder'] + '_' + str(self.data_infos[sample_idx[sample_id]]['frame_idx'])
+            else:
+                sample_token = self.data_infos[sample_id]['folder'] + '_' + str(self.data_infos[sample_id]['frame_idx'])
 
             # todo visulize need
             plan_annos[sample_token] = [det['ego_fut_preds'].numpy(), det['ego_fut_cmd'].cpu().numpy(), det['ego_fut_preds_6mode'].numpy()]
@@ -644,7 +647,6 @@ class B2DOrionDataset(Custom3DDataset):
             nusc_annos[sample_token] = annos
             map_pred_anno = {}
             vecs = output_to_vecs(det)
-            sample_token = self.data_infos[sample_id]['folder'] +  '_' + str(self.data_infos[sample_id]['frame_idx'])
             map_pred_anno['sample_token'] = sample_token
             pred_vec_list=[]
             for i, vec in enumerate(vecs):
@@ -733,11 +735,19 @@ class B2DOrionDataset(Custom3DDataset):
                     continue
                 if name == 'text_out':
                     continue
+                if name == 'sample_idx':
+                    continue
                 print(f'\nFormating bboxes of {name}')
                 results_ = [out[name] for out in results]
+
+                if "sample_idx" in results[0]:
+                    sample_idx = [out['sample_idx'] for out in results]
+                else:
+                    sample_idx = None
+
                 tmp_file_ = osp.join(jsonfile_prefix, name)
                 result_files.update(
-                    {name: self._format_bbox(results_, tmp_file_)})
+                    {name: self._format_bbox(results_, tmp_file_, sample_idx=sample_idx)})
         return result_files, tmp_dir
 
     def _evaluate_single(self,
