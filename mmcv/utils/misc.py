@@ -9,8 +9,11 @@ from importlib import import_module
 from inspect import getfullargspec
 from itertools import repeat
 import torch
+from .llava_llama import LlavaLlamaForCausalLM, TinyLlavaLlamaForCausalLM
+from .llava_llama import TinyLlavaConfig_nhf
+from peft import LoraConfig, get_peft_model
 import torch.nn as nn
-import copy
+import copy, json
 # From PyTorch internals
 def _ntuple(n):
 
@@ -412,12 +415,24 @@ def load_model(base_model, use_lora, frozen, lm_kwargs=dict(), fp16_infer=False)
     from ..models.llm.llava_llama import LlavaLlamaForCausalLM
     from peft import LoraConfig, get_peft_model
 
+    AutoForCausalLM = None
+    config = None
+    if 'qformer' in base_model:
+        AutoForCausalLM = LlavaLlamaForCausalLM
+        config = None
+    elif 'TinyLlava' in base_model:
+        AutoForCausalLM = TinyLlavaLlamaForCausalLM
+        config = json.load(open(base_model + "config.json", "r"))
+        config = TinyLlavaConfig_nhf(**config['text_config'])
+    else:
+        raise "unimplement error!"
+    
     if fp16_infer:
-        model = LlavaLlamaForCausalLM.from_pretrained(base_model, torch_dtype=torch.float16, device_map='cpu', **lm_kwargs)
+        model = AutoForCausalLM.from_pretrained(base_model, config=config, torch_dtype=torch.float16, device_map='cpu', **lm_kwargs)
         # use_lora = False
         frozen = True
     else:
-        model = LlavaLlamaForCausalLM.from_pretrained(base_model, torch_dtype=torch.float32, device_map='cpu', **lm_kwargs)
+        model = AutoForCausalLM.from_pretrained(base_model, config=config, torch_dtype=torch.float32, device_map='cpu', **lm_kwargs)
     
     model.gradient_checkpointing_enable()
 
