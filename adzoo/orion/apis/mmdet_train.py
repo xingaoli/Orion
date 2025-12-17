@@ -46,13 +46,15 @@ def wrap_model_with_fsdp(model, cfg):
     # 3. 执行 FSDP 包装 
     fsdp_model = FSDP(
         model,
-        sharding_strategy=ShardingStrategy.FULL_SHARD,  # ZeRO-3
+        sharding_strategy=ShardingStrategy.NO_SHARD,  # ZeRO-3
         mixed_precision=None,
         auto_wrap_policy=auto_wrap_policy,
         device_id=torch.cuda.current_device(),  # 关键：指定当前 GPU
         sync_module_states=True,  # 确保所有 rank 的模型初始状态一致
-        use_orig_params=True,     # 允许直接访问原始参数（兼容部分 hook）
+        use_orig_params=True,     # 允许直接访问原始参数（兼容部分hook，对优化器更友好）
     )
+
+    # fsdp_model.lm_head.gradient_checkpointing_enable()
     return fsdp_model
 
 
@@ -200,7 +202,8 @@ def custom_train_detector(model,
         optimizer_config = OptimizerHook(**cfg.optimizer_config)
     else:
         if cfg.use_fsdp:
-            optimizer_config = dict(type='FSDPFp16OptimizerHook', loss_scale='dynamic', grad_clip=dict(max_norm=35, norm_type=2))
+            # optimizer_config = dict(type='FSDPFp16OptimizerHook', loss_scale='dynamic', grad_clip=dict(max_norm=35, norm_type=2))
+            optimizer_config = dict(type='FSDPGradientCumulativeFp16OptimizerHook', loss_scale='dynamic', grad_clip=dict(max_norm=35, norm_type=2), cumulative_iters=4)
         else:
             optimizer_config = cfg.optimizer_config
 
