@@ -234,7 +234,7 @@ def preprocess(folder_list,idx,tmp_dir,train_or_val):
             frame_data['ego_accel'] = np.array([anno['acceleration'][0],-anno['acceleration'][1],anno['acceleration'][2]])
             frame_data['ego_rotation_rate'] = -np.array(anno['angular_velocity'])
             frame_data['ego_size'] = np.array([anno['bounding_boxes'][0]['extent'][1],anno['bounding_boxes'][0]['extent'][0],anno['bounding_boxes'][0]['extent'][2]])*2
-            # 注意world和ego同时将y轴取反，但是carla里y轴本身所指方向和nuscenes不是刚好反向的关系，差了90度。
+            # 注意这里把world2ego转到了右手坐标系下，这里相当于是在ego坐标系（前左上）下world坐标系的变换矩阵，这个取逆得到ego2world得到的旋转矩阵绕z轴的旋角yaw就是ego_yaw
             world2ego = left2right @ anno['bounding_boxes'][0]['world2ego'] @ left2right
             frame_data['world2ego'] = world2ego
             if frame_data['frame_idx'] == 0:

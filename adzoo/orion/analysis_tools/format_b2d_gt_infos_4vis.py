@@ -287,12 +287,12 @@ def get_items(index):
     frame_idx = info['frame_idx']
     sample_token = f'{scene_token}_{frame_idx}'
 
-    ego2global_ = invert_pose(info['world2ego'])
-    x_forward2x_right = np.array([[0, -1, 0, 0],
-                                  [1, 0, 0, 0],
-                                  [0, 0, 1, 0],
-                                  [0, 0, 0, 1]])
-    ego2global = x_forward2x_right @ ego2global_ @ np.linalg.inv(x_forward2x_right)
+    ego2global = invert_pose(info['world2ego'])
+    # x_forward2x_right = np.array([[0, -1, 0, 0],
+    #                               [1, 0, 0, 0],
+    #                               [0, 0, 1, 0],
+    #                               [0, 0, 0, 1]])
+    # ego2global = x_forward2x_right @ ego2global_ @ np.linalg.inv(x_forward2x_right)
 
     input_dict = dict(
         scene_token=scene_token,

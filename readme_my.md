@@ -31,5 +31,6 @@ python adzoo/orion/analysis_tools/visualization_custom.py --result_path results.
 1. 添加更多的llm支持，例如qwen2,qwen3系列
 
 2. fsdp或者deepspeed（deepspeed需要接管训练流程，在mmcv的框架下可能难度较大）来对模型进行分片，以实现更高效的训练。fsdp之前已经尝试过，并且集成在了代码当中，当时受限于llama-7B显存不够用fp16的一些错误，现在有了tinyllava很有可能已经work，但是没有时间去测试了，后续有时间再测试下。
+最新：已经测试过了还是会有问题，主要是激活checkpoint会和现有自定义的一些函数存在冲突，正常使用FSDP+checkpoint需要所有的函数里不出现inplace操作，这一点目前orion还没做到，很多都会报inplace错误和维度错误，猜测就是函数前传没有处理好。单独用transformers里的模型都是没问题的，现在就是自定义的这些head和detector现在还用不了fsdp+checkpoint。模型不是特别大，卡比较少的时候单独用fsdp的显存节省也很有限，还不如单独用checkpoint；所以这个先搁置了。
 
 3. 在bench2drive上的闭环评测，由于需要的时间太久，一直还没测过，有空可以测测看。
