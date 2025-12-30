@@ -12,6 +12,13 @@ import cv2
 import mmcv
 import torch
 import numpy as np
+
+# 兼容numpy2.0+环境保存的文件
+import sys
+import numpy.core as np_core
+sys.modules['numpy._core'] = np_core
+sys.modules['numpy._core.multiarray'] = np_core.multiarray
+
 import matplotlib.pyplot as plt
 from pyquaternion import Quaternion
 from matplotlib.collections import LineCollection
