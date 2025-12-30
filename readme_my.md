@@ -20,6 +20,8 @@ python adzoo/orion/analysis_tools/generate_vis_gt_infos_pipeline.py
 bash adzoo/orion/test_custom.sh
 
 # 这一步完成以后在output/format_data/v1/的场景名下会有results/results.pkl，可视化可以把这个和gt一起传入vis脚本，用gt主要是来利用gt的地图; 就可以生成可视化图片和视频了
+# visualization_custom只能分开可视化gt或者pred（提供result.pkl），可视化时提供gt是为了画地图
+# visualization_pred_on_gt只需要提供一个gt.pkl，pred作为键值放在里边，可以同时画出gt_trajs和pred_trajs
 python adzoo/orion/analysis_tools/visualization_custom.py --result_path results.pkl --data_info_vis_path xx/b2d_infos_val_vis_format_w_id.pkl --big_map_info_path data/bench2drive_full/infos/b2d_map_infos.pkl --save_path xx/visualization_pred --vis_mode pred
 ```
 
