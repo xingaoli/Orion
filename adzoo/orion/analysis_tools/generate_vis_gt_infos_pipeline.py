@@ -4,14 +4,16 @@ import os
 import subprocess
 from pathlib import Path
 from tqdm import tqdm
+from config_loader import get_config
 
 def main():
-    # 配置路径参数
+    # 配置路径参数 - 从环境变量或默认值加载
+    env_config = get_config()
     config = {
-        "B2D_DATA_ROOT": "data/bench2drive_mini/bench2drive",
-        "B2D_MAP_ROOT": "data/bench2drive_mini/bench2drive/maps",
-        "B2D_INFO_ROOT": "data/bench2drive_mini/infos",
-        "OUT_DIR": "output/format_data",
+        "B2D_DATA_ROOT": env_config['B2D_DATA_ROOT'],
+        "B2D_MAP_ROOT": env_config['B2D_MAP_ROOT'],
+        "B2D_INFO_ROOT": env_config['B2D_INFO_ROOT'],
+        "OUT_DIR": env_config['OUT_DIR'],
     }
 
     TEST_SCENARIO_NAME_LIST_FILE = json.load(open(config['OUT_DIR']+'/test_scenario.json', 'r'))

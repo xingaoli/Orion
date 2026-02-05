@@ -165,3 +165,9 @@ output
 distributed
 .idea
 .vscode
+
+# Config files (use .example versions in repo)
+adzoo/orion/configs/*.py
+
+# Analysis tools environment variables
+adzoo/orion/analysis_tools/.env
