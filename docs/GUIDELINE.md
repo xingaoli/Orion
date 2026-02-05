@@ -14,6 +14,8 @@ bash adzoo/orion/orion_dist_eval.sh adzoo/orion/configs/orion_stage3_infer.py ck
 ```shell
 # 这一步需要先生成自定义格式的gt结果(自定义格式查看adzoo/orion/analysis_tools/b2d_vis_format.md)
 # 这一个脚本里直接就包含了gt的可视化，可以注释掉
+# 运行之前需要cp .env 并修改好路径
+cp adzoo/orion/analysis_tools/.env.example adzoo/orion/analysis_tools/.env
 python adzoo/orion/analysis_tools/generate_vis_gt_infos_pipeline.py
 
 # 上一步在output/format_data/v1下生成的b2d_infos_val.pkl可以作为test_custom配置文件中的数据集输入模型进行推理
