@@ -2,7 +2,7 @@ import torch
 
 from mmcv.core.bbox.coder.base_bbox_coder import BaseBBoxCoder
 from mmcv.core.bbox.builder import BBOX_CODERS
-from mmcv.models.vad_utils.map_utils import (
+from mmcv.models.utils.map_utils import (
     denormalize_2d_pts, denormalize_2d_bbox
 )
 

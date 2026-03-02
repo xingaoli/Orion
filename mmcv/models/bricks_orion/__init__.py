@@ -1,7 +1,6 @@
 # Copyright (c) OpenMMLab. All rights reserved.
 from .grid_mask import GridMask
 from .layers import Bottleneck
-from .res_layer import ResLayer, SimplifiedBasicBlock
 from .positional_encoding import (SinePositionalEncoding,
                                   LearnedPositionalEncoding,
                                   pos2posemb3d)
@@ -17,7 +16,7 @@ from .normed_predictor import NormedLinear, NormedConv2d, _register_normed_linea
 _register_normed_linear()
 
 __all__ = [
-    'GridMask', 'Bottleneck', 'ResLayer', 'SimplifiedBasicBlock',
+    'GridMask', 'Bottleneck',
     'SinePositionalEncoding', 'LearnedPositionalEncoding', 'pos2posemb3d',
     'CustomTransformerDecoder', 'CustomTransformerDecoderLayer',
     'DiffMotionPlanningRefinementModule', 'SinusoidalPosEmb',

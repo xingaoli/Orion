@@ -3,6 +3,8 @@ from .iou_loss import (BoundedIoULoss, CIoULoss, DIoULoss, GIoULoss, IoULoss,
                        bounded_iou_loss, iou_loss)
 from .smooth_l1_loss import L1Loss, SmoothL1Loss, l1_loss, smooth_l1_loss
 from .map_loss import *
+from .plan_loss import (PlanMapBoundLoss, PlanCollisionLoss, PlanMapDirectionLoss,
+                         plan_map_bound_loss, plan_col_loss, plan_map_dir_loss)
 
 # __all__ = [
 #     'accuracy', 'Accuracy', 'cross_entropy', 'binary_cross_entropy',
@@ -14,7 +16,7 @@ from .map_loss import *
 #     'l1_loss', 'isr_p', 'carl_loss', 'AssociativeEmbeddingLoss',
 #     'GaussianFocalLoss', 'QualityFocalLoss', 'DistributionFocalLoss',
 #     'VarifocalLoss', 'KnowledgeDistillationKLDivLoss', 'SeesawLoss',
-#     'ChamferDistance', 'chamfer_distance', 'axis_aligned_iou_loss', 
+#     'ChamferDistance', 'chamfer_distance', 'axis_aligned_iou_loss',
 #     'AxisAlignedIoULoss', 'PAConvRegularizationLoss',
 #     'LovaszLoss'
 # ]
