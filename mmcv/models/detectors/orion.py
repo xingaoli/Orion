@@ -35,7 +35,7 @@ from transformers import AutoTokenizer, GenerationConfig
 
 from mmcv.utils.misc import load_model
 
-from ..utils.positional_encoding import pos2posemb2d
+from ..bricks_orion.positional_encoding import pos2posemb2d
 import torch.nn as nn
 import os
 import json
