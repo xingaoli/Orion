@@ -154,9 +154,8 @@ use_nonlinear_optimizer = True
 use_memory = True
 num_gpus = 4
 batch_size = 1
-# num_iters_per_epoch = 234769 // (num_gpus * batch_size)
-num_iters_per_epoch = 50
-num_epochs = 2
+num_iters_per_epoch = 234769 // (num_gpus * batch_size)
+num_epochs = 6
 llm_path = 'ckpts/pretrain_qformer/'
 use_gen_token = False
 collect_keys = ['lidar2img', 'cam_intrinsic', 'timestamp', 'ego_pose', 'ego_pose_inv', 'command']
@@ -503,7 +502,7 @@ train=dict(
 
 
 optimizer = dict(constructor='LearningRateDecayOptimizerConstructor', type='AdamW', 
-                 lr=8e-5, betas=(0.9, 0.999), weight_decay=1e-5,
+                 lr=3e-5, betas=(0.9, 0.999), weight_decay=1e-5,
                  paramwise_cfg={'decay_rate': 0.9,
                                 'head_decay_rate': 4.0,
                                 'lm_head_decay_rate': 0.1,
@@ -512,19 +511,19 @@ optimizer = dict(constructor='LearningRateDecayOptimizerConstructor', type='Adam
                                 })
 
 # optimizer_config = dict(type='Fp16OptimizerHook', loss_scale='dynamic', grad_clip=dict(max_norm=35, norm_type=2))
-optimizer_config = dict(type='GradientCumulativeFp16OptimizerHook', loss_scale='dynamic', grad_clip=dict(max_norm=35, norm_type=2), cumulative_iters=4)
+optimizer_config = dict(type='GradientCumulativeFp16OptimizerHook', loss_scale='dynamic', grad_clip=dict(max_norm=35, norm_type=2), cumulative_iters=8)
 
 
 lr_config = dict(
     policy='CosineAnnealing',
     warmup='linear',
-    warmup_iters=500,
+    warmup_iters=1500,
     warmup_ratio=1.0 / 3,
     min_lr_ratio=1e-3,
     )
 
 evaluation = dict(interval=num_iters_per_epoch*(num_epochs+1), pipeline=test_pipeline) # no eval
-find_unused_parameters=True #### when use checkpoint, find_unused_parameters must be False
+find_unused_parameters=False #### when use checkpoint, find_unused_parameters must be False
 checkpoint_config = dict(interval=num_iters_per_epoch, max_keep_ckpts=3)
 runner = dict(
     type='IterBasedRunner', max_iters=num_epochs * num_iters_per_epoch)

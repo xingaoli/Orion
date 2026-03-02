@@ -307,11 +307,8 @@ data_root = "data/bench2drive_full/bench2drive"
 map_root = "data/bench2drive_full/bench2drive/maps"
 map_file = "data/bench2drive_full/infos/b2d_map_infos.pkl"
 
-scenario_name = "InterurbanActorFlow_Town12_Route1291_Weather1"
-info_root = "output/format_data/v1/" + scenario_name
-ann_file_test = info_root + f"/b2d_infos_val.pkl"
-
-pred_results_root = info_root + f"/results"
+ann_file_test = None
+pred_results_root = None
 file_client_args = dict(backend="disk")
 
 
@@ -325,7 +322,7 @@ test_pipeline = [
     dict(type="NormalizeMultiviewImage", **img_norm_cfg),
     dict(type="PadMultiViewImage", size_divisor=32),
     dict(type='LoadAnnoatationCriticalVQATest', 
-         load_type=["critical_qa"],
+         load_type=["custom"],
          tokenizer=llm_path, 
          use_gen_token=use_gen_token,
          max_length=2048,

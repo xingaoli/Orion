@@ -5,7 +5,6 @@ import torch.nn as nn
 
 from torch.nn.modules.instancenorm import _InstanceNorm
 from torch.nn.modules.batchnorm import _BatchNorm
-from ..utils import constant_init, kaiming_init
 from .activation import build_activation_layer
 from .conv import build_conv_layer
 from .norm import build_norm_layer
@@ -174,6 +173,7 @@ class ConvModule(nn.Module):
             return None
 
     def init_weights(self):
+        from ..utils import constant_init, kaiming_init
         # 1. It is mainly for customized conv layers with their own
         #    initialization manners by calling their own ``init_weights()``,
         #    and we do not want ConvModule to override the initialization.

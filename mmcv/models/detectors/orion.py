@@ -30,7 +30,7 @@ from mmcv.utils.misc import locations
 from ...datasets.data_utils.constants import IGNORE_INDEX, EGO_WAYPOINT_TOKEN
 from mmcv.models import builder
 
-from ...utils.llava_llama import LlavaLlamaForCausalLM, add_special_token
+from ..llm.llava_llama import LlavaLlamaForCausalLM, add_special_token
 from transformers import AutoTokenizer, GenerationConfig
 
 from mmcv.utils.misc import load_model
@@ -46,7 +46,7 @@ from pathlib import Path
 import time
 import re
 import numpy as np
-from mmcv.models.dense_heads.planning_head_plugin.metric_stp3 import PlanningMetric
+from mmcv.models.utils.metric_stp3 import PlanningMetric
 from scipy.optimize import linear_sum_assignment
 import cv2
 from mmcv.utils import force_fp32, auto_fp16
@@ -193,6 +193,8 @@ class Orion(MVXTwoStageDetector):
         self.qa_pretrain = qa_pretrain
         if lm_head is not None:
             lm_kwargs = dict(use_gen_token=use_gen_token,use_critical_qa=use_critical_qa)
+            # llavallama中没有重写load_model方法，调用的就是transformers中llama的load_model方法
+            # 因此这里只会加载ckpt/pretrain_qformer里边llama的权重信息; 其他模块的参数需要额外加载，这就是为啥又给了个eva02_petr_proj的原因
             self.lm_head = load_model(lm_head, use_lora, frozen, lm_kwargs, fp16_infer)
         if use_gen_token:
             add_special_token([EGO_WAYPOINT_TOKEN], tokenizer = self.tokenizer, model = self.lm_head)
@@ -726,10 +728,18 @@ class Orion(MVXTwoStageDetector):
                     bbox_result['trajs_3d'] = trajs.cpu()
                     bbox_results.append(bbox_result)
             else:
-                bbox_list = self.pts_bbox_head.get_bboxes(
-                    outs, img_metas)
-                for bboxes, scores, labels in bbox_list:
-                    bbox_results.append(bbox3d2result(bboxes, scores, labels))
+
+                bbox_list = self.pts_bbox_head.get_motion_bboxes(
+                outs, img_metas)
+                for bboxes, scores, labels, trajs in bbox_list:
+                    bbox_result = bbox3d2result(bboxes, scores, labels)
+                    bbox_result['trajs_3d'] = trajs.cpu()
+                    bbox_results.append(bbox_result)
+
+                # bbox_list = self.pts_bbox_head.get_bboxes(
+                #     outs, img_metas)
+                # for bboxes, scores, labels in bbox_list:
+                #     bbox_results.append(bbox3d2result(bboxes, scores, labels))
         
         lane_results = None 
         if self.with_map_head:
@@ -743,6 +753,7 @@ class Orion(MVXTwoStageDetector):
             gt_bbox = data['gt_bboxes_3d'][0]
             fut_valid_flag = bool(data['fut_valid_flag'][0])
             gt_label = data['gt_labels_3d'][0].to('cpu')
+
             if self.use_col_loss:
                 score_threshold = 0.6
                 with torch.no_grad():
@@ -901,9 +912,11 @@ class Orion(MVXTwoStageDetector):
             if not self.qa_pretrain:
                 if self.use_gen_token:
                     if not self.use_diff_decoder and not self.use_mlp_decoder:
+                        ego_fut_preds_6mode = ego_fut_preds.to('cpu')
                         mask_active_cmd = data['ego_fut_cmd'][:,0,0] == 1
                         ego_fut_preds_inactive = ego_fut_preds[~mask_active_cmd].to('cpu')
                         ego_fut_preds = ego_fut_preds[mask_active_cmd].flatten(0,1).to('cpu') # (6, 2)
+                        ego_fut_preds_offset = copy.deepcopy(ego_fut_preds)
                     elif self.use_diff_decoder:
                         mask_active_cmd = mode_masks
                         ego_fut_preds_inactive = ego_fut_preds[~mask_active_cmd].to('cpu')
@@ -947,8 +960,12 @@ class Orion(MVXTwoStageDetector):
                 else:
                     metric_dict.update({'fut_valid_flag': False})
                     lane_results[0]['fut_valid_flag'] = False
-                lane_results[0]['ego_fut_preds'] = torch.nan_to_num(ego_fut_pred)
+
+                # trajs offset format
+                lane_results[0]['ego_fut_preds'] = torch.nan_to_num(ego_fut_preds_offset)
                 lane_results[0]['ego_fut_cmd'] = data['ego_fut_cmd']
+                lane_results[0]['ego_fut_preds_6mode'] = torch.nan_to_num(ego_fut_preds_6mode)
+
                 if os.getenv('DEBUG_SHOW_PRED', None) == "1":
                     show_dir = os.getenv('DEBUG_SHOW_PRED_DIR', None)
                     ego_fut_trajs_show = None
@@ -960,6 +977,7 @@ class Orion(MVXTwoStageDetector):
                         waypoint=ego_fut_preds.unsqueeze(0).unsqueeze(0), waypoint_inactive=ego_fut_preds_inactive, bbox_result=bbox_list, 
                         lane_result=lane_results, metric_dict=metric_dict, use_gt=False, show_dir=show_dir, generated_text=None)
                     lane_results[0]['result_vis'] = dict(img_to_show=img_to_show, img_bev=img_bev, qa_img=qa_img)
+
             else:
                 metric_dict.update({'fut_valid_flag': False})
                 lane_results[0]['ego_fut_preds'] = torch.zeros((6, 2), dtype=torch.float32).to(location.device)

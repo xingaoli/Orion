@@ -1180,7 +1180,62 @@ class LoadAnnoatationCriticalVQATest():
                         ]
                 )
 
-        
+        if "custom" in self.load_type:
+            sources.append(
+                    [
+                        {"from": 'human',
+                        "value": 'What can be observed?'},
+                        {"from": 'gpt',
+                        "value": ""}
+                        ]
+                )
+            
+            sources.append(
+                    [
+                        {"from": 'human',
+                        "value": 'Which objects in the scene are critical?'},
+                        {"from": 'gpt',
+                        "value": ""}
+                        ]
+                )
+            
+            sources.append(
+                    [
+                        {"from": 'human',
+                        "value": 'Please describe your driving behavior.'},
+                        {"from": 'gpt',
+                        "value": ""}
+                        ]
+                )
+
+            # sources.append(
+            #         [
+            #             {"from": 'human',
+            #             "value": ' '},
+            #             {"from": 'gpt',
+            #             "value": ""}
+            #             ]
+            #     )
+            
+            # sources.append(
+            #         [
+            #             {"from": 'human',
+            #             "value": ' '},
+            #             {"from": 'gpt',
+            #             "value": ""}
+            #             ]
+            #     )
+            
+            # sources.append(
+            #         [
+            #             {"from": 'human',
+            #             "value": ' '},
+            #             {"from": 'gpt',
+            #             "value": ""}
+            #             ]
+            #     )
+            
+
         return sources  
     
 

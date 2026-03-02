@@ -1,6 +1,6 @@
 import copy
 import warnings
-from mmcv.models import VGG
+
 from mmcv.runner.hooks import HOOKS, Hook
 
 from mmcv.datasets.pipelines import (PETRFormatBundle3D,

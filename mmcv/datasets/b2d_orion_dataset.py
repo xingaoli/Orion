@@ -316,8 +316,9 @@ class B2DOrionDataset(Custom3DDataset):
                 continue
             points = lane_points[idx]
             points = np.concatenate([points,np.ones((points.shape[0],1))],axis=-1)
-            points_in_lidar = (world2lidar @ points.T).T
-            # points_in_lidar = np.dot(points, world2lidar.T)
+            # points_in_lidar = (world2lidar @ points.T).T
+            # fix bug
+            points_in_lidar = np.dot(points, world2lidar.T)
             mask = (points_in_lidar[:,0]>self.point_cloud_range[0]) & (points_in_lidar[:,0]<self.point_cloud_range[3]) & (points_in_lidar[:,1]>self.point_cloud_range[1]) & (points_in_lidar[:,1]<self.point_cloud_range[4])
             points_in_lidar_range = points_in_lidar[mask,0:2]
             if len(points_in_lidar_range) > 1:
@@ -330,8 +331,9 @@ class B2DOrionDataset(Custom3DDataset):
                 continue
             points = trigger_volumes_points[idx]
             points = np.concatenate([points,np.ones((points.shape[0],1))],axis=-1)
-            points_in_lidar = (world2lidar @ points.T).T
-            # points_in_lidar = np.dot(points, world2lidar.T)
+            # points_in_lidar = (world2lidar @ points.T).T
+            # fix bug
+            points_in_lidar = np.dot(points, world2lidar.T)
             mask = (points_in_lidar[:,0]>self.point_cloud_range[0]) & (points_in_lidar[:,0]<self.point_cloud_range[3]) & (points_in_lidar[:,1]>self.point_cloud_range[1]) & (points_in_lidar[:,1]<self.point_cloud_range[4])
             points_in_lidar_range = points_in_lidar[mask,0:2]
             if mask.all():
