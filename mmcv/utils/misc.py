@@ -9,7 +9,6 @@ from importlib import import_module
 from inspect import getfullargspec
 from itertools import repeat
 import torch
-
 import torch.nn as nn
 import copy
 # From PyTorch internals
@@ -411,7 +410,8 @@ def locations(features, stride, pad_h, pad_w):
     
 def load_model(base_model, use_lora, frozen, lm_kwargs=dict(), fp16_infer=False):
     from ..models.llm.llava_llama import LlavaLlamaForCausalLM
-    from peft import LoraConfig, get_peft_model 
+    from peft import LoraConfig, get_peft_model
+
     if fp16_infer:
         model = LlavaLlamaForCausalLM.from_pretrained(base_model, torch_dtype=torch.float16, device_map='cpu', **lm_kwargs)
         # use_lora = False

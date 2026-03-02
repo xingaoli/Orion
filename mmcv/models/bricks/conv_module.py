@@ -173,7 +173,9 @@ class ConvModule(nn.Module):
             return None
 
     def init_weights(self):
+        # Import here to avoid circular import with mmcv.models.utils
         from ..utils import constant_init, kaiming_init
+
         # 1. It is mainly for customized conv layers with their own
         #    initialization manners by calling their own ``init_weights()``,
         #    and we do not want ConvModule to override the initialization.

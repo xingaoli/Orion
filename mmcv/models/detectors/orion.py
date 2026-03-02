@@ -23,7 +23,7 @@ from mmcv.models.builder import build_head
 from mmcv.core import bbox3d2result
 
 from mmcv.models.detectors.mvx_two_stage import MVXTwoStageDetector
-from mmcv.models.utils.grid_mask import GridMask
+from mmcv.models.bricks_orion import GridMask
 
 from mmcv.utils.misc import locations
 

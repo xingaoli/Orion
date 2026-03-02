@@ -37,7 +37,7 @@ from mmcv.utils.misc import MLN, topk_gather, transform_reference_points, memory
 from mmcv.ops.iou3d_det import nms_gpu
 from mmcv.core import xywhr2xyxyr
 import os
-from mmcv.models.utils.functional import ts2tsemb1d
+from mmcv.models.bricks_orion.functional import ts2tsemb1d
 
 from mmcv.models.bricks.transformer import build_transformer_layer_sequence,build_positional_encoding
 import numpy as np
