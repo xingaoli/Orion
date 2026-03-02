@@ -13,7 +13,7 @@ import warnings
 import torch.utils.checkpoint as cp
 from transformers import CLIPImageProcessor
 
-from ..utils.attention import FlashAttention, FlashMHA
+from ..bricks_orion.attention import FlashAttention, FlashMHA
 from mmcv.models.builder import BACKBONES
 
 logger = logging.getLogger(__name__)

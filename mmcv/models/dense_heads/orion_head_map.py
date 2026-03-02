@@ -31,7 +31,7 @@ from math import factorial
 
 from mmcv.models.utils import NormedLinear
 
-from mmcv.models.utils.positional_encoding import pos2posemb1d, nerf_positional_encoding
+from mmcv.models.bricks_orion.positional_encoding import pos2posemb1d, nerf_positional_encoding
 from mmcv.utils.misc import MLN, topk_gather, transform_reference_points_lane, memory_refresh
 import numpy as np
 import os
