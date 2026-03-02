@@ -51,7 +51,7 @@ from scipy.optimize import linear_sum_assignment
 import cv2
 from mmcv.utils import force_fp32, auto_fp16
 from ..utils.freeze_module import freeze_module
-from mmcv.models.utils import  DistributionModule, PredictModel,  \
+from mmcv.models.bricks_orion import  DistributionModule, PredictModel,  \
                                 CustomTransformerDecoder, CustomTransformerDecoderLayer, SinusoidalPosEmb, gen_sineembed_for_position, \
                                     linear_relu_ln, py_sigmoid_focal_loss
 from mmcv.models.bricks import Linear

@@ -30,7 +30,7 @@ from mmcv.models.utils.transformer import inverse_sigmoid
 
 from mmcv.core.bbox import build_bbox_coder
 from mmcv.core.bbox.util import normalize_bbox
-from mmcv.models.utils import NormedLinear
+from mmcv.models.bricks_orion import NormedLinear
 
 from mmcv.models.bricks_orion.positional_encoding import pos2posemb3d, pos2posemb1d, nerf_positional_encoding
 from mmcv.utils.misc import MLN, topk_gather, transform_reference_points, memory_refresh, SELayer_Linear

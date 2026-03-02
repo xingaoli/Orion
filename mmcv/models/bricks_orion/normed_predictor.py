@@ -4,10 +4,8 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from mmcv.models.bricks.registry import CONV_LAYERS
-from ..utils.builder import LINEAR_LAYERS
 
 
-@LINEAR_LAYERS.register_module(name='NormedLinear')
 class NormedLinear(nn.Linear):
     """Normalized Linear Layer.
 
@@ -37,6 +35,7 @@ class NormedLinear(nn.Linear):
         x_ = x_ * self.tempearture
 
         return F.linear(x_, weight_, self.bias)
+
 
 @CONV_LAYERS.register_module(name='NormedConv2d')
 class NormedConv2d(nn.Conv2d):
@@ -85,3 +84,9 @@ class NormedConv2d(nn.Conv2d):
             else:
                 x_ = self._conv_forward(x_, weight_)
         return x_
+
+
+# Delayed registration to avoid circular import
+def _register_normed_linear():
+    from ..utils.builder import LINEAR_LAYERS
+    LINEAR_LAYERS.register_module(name='NormedLinear')(NormedLinear)
