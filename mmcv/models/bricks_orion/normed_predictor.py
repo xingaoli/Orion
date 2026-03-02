@@ -4,7 +4,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from mmcv.models.bricks.registry import CONV_LAYERS
-from .builder import LINEAR_LAYERS
+from ..utils.builder import LINEAR_LAYERS
 
 
 @LINEAR_LAYERS.register_module(name='NormedLinear')
