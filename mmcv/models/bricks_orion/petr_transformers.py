@@ -9,7 +9,7 @@ Copy-paste from torch.nn.Transformer with modifications:
 """
 import copy
 from typing import Optional, List
-from mmcv.models.utils.builder import TRANSFORMER
+from mmcv.models.builder import TRANSFORMER
 import torch
 import torch.nn.functional as F
 from torch import nn, Tensor

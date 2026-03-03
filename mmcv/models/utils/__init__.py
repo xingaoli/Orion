@@ -1,4 +1,3 @@
-from .builder import build_linear_layer, build_transformer
 from .weight_init import (INITIALIZERS, Caffe2XavierInit, ConstantInit,
                           KaimingInit, NormalInit, PretrainedInit,
                           TruncNormalInit, UniformInit, XavierInit,

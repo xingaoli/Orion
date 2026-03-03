@@ -22,7 +22,8 @@ from mmcv.core import build_assigner, build_sampler
 from mmcv.core.utils.dist_utils import reduce_mean
 from mmcv.core.utils.misc import multi_apply
 
-from mmcv.models.utils import build_transformer,xavier_init
+from mmcv.models.builder import build_transformer
+from mmcv.models.utils import xavier_init
 from mmcv.models import HEADS, build_loss
 from mmcv.models.dense_heads.anchor_free_head import AnchorFreeHead
 from mmcv.models.utils.transformer import inverse_sigmoid

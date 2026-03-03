@@ -60,7 +60,6 @@ import pickle
 from diffusers.schedulers import DDIMScheduler
 import matplotlib.pyplot as plt
 from mmcv.utils.misc import memory_refresh
-from mmcv.models.utils import build_transformer
 from mmcv.models.builder import HEADS, build_loss 
 from mmcv.models.utils.vis_utils import format_bbox, show_multicam_bboxes, draw_ld_vis
 @DETECTORS.register_module()
