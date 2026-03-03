@@ -9,5 +9,3 @@ from .core.bbox.coder.nms_free_coder import NMSFreeCoder
 from .core.bbox.match_costs import BBox3DL1Cost, DiceCost 
 from .core.evaluation.eval_hooks import CustomDistEvalHook
 from .models.utils import *
-from .structures import Instances, BoxMode, Boxes
-from .layers import cat, Conv2d, batched_nms, get_norm
