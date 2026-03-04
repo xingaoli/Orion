@@ -870,19 +870,22 @@ class ResizeCropFlipRotImage():
 @PIPELINES.register_module()
 class LoadAnnoatationVQA():
     def __init__(
-            self, 
-            tokenizer, 
-            max_length, 
+            self,
+            tokenizer,
+            max_length,
             base_desc_path=None,
-            n_gen=1, 
+            n_gen=1,
             planning_qa_only=False,
             planning_qa_last=False,
             use_gen_token=False,
             pretrain = False,
             planning_qa_ratio=0.8,
             mix_qa_training=False,
+            enable_extra_qa=False,
+            extra_qa_path=None,
+            extra_qa_questions_path=None,
             ):
-        
+
         self.tokenizer =  AutoTokenizer.from_pretrained(tokenizer,
                                             model_max_length=max_length,
                                             padding_side="right",
@@ -903,6 +906,14 @@ class LoadAnnoatationVQA():
         'singapore': 'left',
         'boston': 'right',
         }
+        # Extra QA from Bench2Drive-VL-mini
+        self.enable_extra_qa = enable_extra_qa
+        self.extra_qa_path = extra_qa_path
+        self.extra_qa_questions = set()
+        if self.enable_extra_qa and extra_qa_questions_path is not None:
+            with open(extra_qa_questions_path, 'r') as f:
+                extra_qa_config = json.load(f)
+                self.extra_qa_questions = set(extra_qa_config.get('need_add_question', []))
         self.template = [
                         "What can you tell about the current driving conditions from the images?",
                         "What can be observed in the panoramic images provided?",
@@ -943,8 +954,58 @@ class LoadAnnoatationVQA():
             with open(self.base_desc_path+'/'+json_directory +'/'+ f'{image_path.stem}.json', 'r') as f:
                 desc = json.load(f)
             sources.extend(desc)
-        return sources  
-    
+        return sources
+
+    def load_extra_vqa(self, results):
+        """Load extra QAs from Bench2Drive-VL-mini based on need_add.json questions."""
+        sources = []
+
+        if not self.enable_extra_qa or self.extra_qa_path is None:
+            return sources
+
+        if not self.extra_qa_questions:
+            return sources
+
+        try:
+            image_path = Path(results['img_filename'][0])
+            json_directory = image_path.parent.parent.parent.stem  # e.g., "Accident_Town03_Route101_Weather23"
+
+            # Path to Bench2Drive-VL-mini JSON
+            mini_json_path = self.extra_qa_path + '/' + json_directory + '/' + f'{image_path.stem}.json'
+
+            with open(mini_json_path, 'r') as f:
+                mini_data = json.load(f)
+
+            # QA data in Bench2Drive-VL-mini is organized by categories
+            if 'QA' not in mini_data:
+                return sources
+
+            qa_data = mini_data['QA']
+            categories = ['perception', 'prediction', 'planning', 'behaviour']
+
+            for category in categories:
+                if category not in qa_data:
+                    continue
+                for qa_item in qa_data[category]:
+                    question = qa_item.get('Q', '')
+                    answer = qa_item.get('A', '')
+
+                    # Check if this question is in our need_add list
+                    if question in self.extra_qa_questions:
+                        sources.append([
+                            {"from": 'human', "value": question},
+                            {"from": 'gpt', "value": answer}
+                        ])
+
+        except FileNotFoundError:
+            # This frame doesn't exist in Bench2Drive-VL-mini, skip
+            pass
+        except Exception as e:
+            # Log error but don't break training
+            print(f"Warning: Error loading extra QA from {mini_json_path if 'mini_json_path' in locals() else 'unknown'}: {e}")
+
+        return sources
+
     def online_vqa(self, results):
         sources = []
         gt_bboxes_2d = []
@@ -1014,10 +1075,13 @@ class LoadAnnoatationVQA():
         if self.planning_qa_only:
             sources = []
         else:
-            sources += self.preprocess_vqa(results) 
+            sources += self.preprocess_vqa(results)
             prompt = f"You are driving a car."
             online_sources = self.online_vqa(results) # add online vqa
             sources += online_sources
+            # Load extra QAs from Bench2Drive-VL-mini
+            extra_sources = self.load_extra_vqa(results)
+            sources += extra_sources
         
         if self.use_gen_token:
             planning_qa = [
@@ -1268,6 +1332,246 @@ class LoadAnnoatationCriticalVQATest():
         results['input_ids'] = input_ids
         results['vlm_labels'] = vlm_labels
         
+        return results
+
+    def __repr__(self):
+        repr_str = self.__class__.__name__
+        return repr_str
+
+@PIPELINES.register_module()
+class LoadAnnoatationVQAEval():
+    """Load VQA annotations from val set for evaluation.
+
+    This class loads the first 3 questions from val JSON files:
+    1. Scene description question
+    2. Critical objects question
+    3. Driving behavior/reasoning question
+
+    The answers are preserved for later evaluation comparison.
+    """
+    def __init__(
+            self,
+            base_desc_path,  # path to val directory, e.g., './data/chat-B2D/val'
+            tokenizer,
+            max_length,
+            use_gen_token=False,
+            num_questions=3,  # number of questions to load (default: 3)
+            ):
+        self.tokenizer = AutoTokenizer.from_pretrained(
+            tokenizer,
+            model_max_length=max_length,
+            padding_side="right",
+            use_fast=False,
+        )
+        self.tokenizer.pad_token = self.tokenizer.unk_token
+        self.base_desc_path = base_desc_path
+        self.use_gen_token = use_gen_token
+        self.num_questions = num_questions
+
+    def preprocess_vqa(self, results):
+        """Load VQA from val JSON and construct questions with empty answers."""
+        sources = []
+        gt_answers = []  # store ground truth answers for evaluation
+
+        if self.base_desc_path is not None:
+            image_path = Path(results['img_filename'][0])
+            json_directory = image_path.parent.parent.parent.stem  # e.g., "Accident_Town05_Route218_Weather10"
+
+            json_path = self.base_desc_path + '/' + json_directory + '/' + f'{image_path.stem}.json'
+
+            try:
+                with open(json_path, 'r') as f:
+                    desc = json.load(f)
+
+                # Load the first num_questions questions
+                for i in range(min(self.num_questions, len(desc))):
+                    qa_pair = desc[i]
+                    question = qa_pair[0]['value']  # human question
+                    answer = qa_pair[1]['value']    # gpt answer
+
+                    sources.append([
+                        {"from": 'human', "value": question},
+                        {"from": 'gpt', "value": ""}  # empty answer for generation
+                    ])
+                    gt_answers.append(answer)
+
+            except FileNotFoundError:
+                print(f"Warning: VQA JSON file not found: {json_path}")
+                # Fallback to template questions
+                question = "Can you describe the current driving conditions?"
+                sources.append([
+                    {"from": 'human', "value": question},
+                    {"from": 'gpt', "value": ""}
+                ])
+                gt_answers.append("")
+            except Exception as e:
+                print(f"Error loading VQA JSON {json_path}: {e}")
+                # Fallback to template questions
+                question = "Can you describe the current driving conditions?"
+                sources.append([
+                    {"from": 'human', "value": question},
+                    {"from": 'gpt', "value": ""}
+                ])
+                gt_answers.append("")
+
+        return sources, gt_answers
+
+    def __call__(self, results):
+        sources, gt_answers = self.preprocess_vqa(results)
+        prompt = f"You are driving a car."
+
+        # Add planning trajectory if use_gen_token
+        if self.use_gen_token:
+            sources += [
+                [{"from": 'human',
+                "value": "Please provide the planning trajectory for the ego car without reasons."},
+                {"from": 'gpt',
+                "value": "Here is the planning trajectory <waypoint_ego>"}]
+            ]
+
+        # Store ground truth answers for evaluation
+        results['vqa_gt_answers'] = gt_answers
+
+        # Store question labels (for matching with generated answers)
+        vlm_labels = [anno[0]['value'] for anno in sources]
+
+        # Tokenize
+        if self.use_gen_token:
+            vqa_anno = [item for pair in sources for item in pair]
+            num_new_tokens = self.tokenizer.add_tokens(["<waypoint_ego>"], special_tokens=True)
+            vqa_anno[0]['value'] = DEFAULT_IMAGE_TOKEN + '\n' + prompt + vqa_anno[0]['value']
+        else:
+            vqa_anno = [item for pair in sources for item in pair]
+            vqa_anno[0]['value'] = DEFAULT_IMAGE_TOKEN + '\n' + prompt + vqa_anno[0]['value']
+
+        vqa_converted = preprocess(sources, self.tokenizer, has_image=True, training_mode=False, only_one_system_prompt=True)
+        input_ids = vqa_converted['input_ids']
+
+        results['input_ids'] = input_ids
+        results['vlm_labels'] = vlm_labels
+
+        return results
+
+    def __repr__(self):
+        repr_str = self.__class__.__name__
+        return repr_str
+
+@PIPELINES.register_module()
+class LoadAnnoatationB2DVLVQAEval():
+    """Load VQA annotations from Bench2Drive-VL-mini val set for evaluation.
+
+    This class randomly samples questions from val JSON files.
+    If the frame doesn't exist in Bench2Drive-VL-mini, only returns planning QA.
+    The planning QA is always added as the last question.
+    """
+    def __init__(
+            self,
+            base_desc_path,  # path to val directory, e.g., './data/Bench2Drive-VL-mini/val'
+            tokenizer,
+            max_length,
+            use_gen_token=True,
+            num_sample_questions=3,  # number of questions to randomly sample
+            seed=42,  # random seed for reproducibility
+            ):
+        self.tokenizer = AutoTokenizer.from_pretrained(
+            tokenizer,
+            model_max_length=max_length,
+            padding_side="right",
+            use_fast=False,
+        )
+        self.tokenizer.pad_token = self.tokenizer.unk_token
+        self.base_desc_path = base_desc_path
+        self.use_gen_token = use_gen_token
+        self.num_sample_questions = num_sample_questions
+        self.random_generator = np.random.default_rng(seed)
+
+    def load_and_sample_questions(self, results):
+        """Load and randomly sample questions from Bench2Drive-VL-mini val JSON."""
+        sources = []
+        gt_answers = []
+
+        if self.base_desc_path is not None:
+            image_path = Path(results['img_filename'][0])
+            json_directory = image_path.parent.parent.parent.stem  # e.g., "Accident_Town03_Route101_Weather23"
+
+            json_path = self.base_desc_path + '/' + json_directory + '/' + f'{image_path.stem}.json'
+
+            try:
+                with open(json_path, 'r') as f:
+                    data = json.load(f)
+
+                # Collect all questions from all categories
+                if 'QA' in data:
+                    qa_data = data['QA']
+                    categories = ['perception', 'prediction', 'planning', 'behaviour']
+
+                    all_qas = []
+                    for category in categories:
+                        if category in qa_data:
+                            for qa_item in qa_data[category]:
+                                all_qas.append(qa_item)
+
+                    # Randomly sample questions
+                    if len(all_qas) > 0:
+                        num_to_sample = min(self.num_sample_questions, len(all_qas))
+                        sampled_indices = self.random_generator.choice(
+                            len(all_qas),
+                            size=num_to_sample,
+                            replace=False
+                        )
+
+                        for idx in sampled_indices:
+                            qa = all_qas[idx]
+                            sources.append([
+                                {"from": 'human', "value": qa['Q']},
+                                {"from": 'gpt', "value": ""}  # empty answer for generation
+                            ])
+                            gt_answers.append(qa['A'])
+
+            except FileNotFoundError:
+                # Frame doesn't exist in Bench2Drive-VL-mini, skip
+                pass
+            except Exception as e:
+                print(f"Warning: Error loading VQA JSON {json_path}: {e}")
+
+        return sources, gt_answers
+
+    def __call__(self, results):
+        sources, gt_answers = self.load_and_sample_questions(results)
+        prompt = f"You are driving a car."
+
+        # Add planning trajectory if use_gen_token
+        if self.use_gen_token:
+            sources += [
+                [{"from": 'human',
+                "value": "Please provide the planning trajectory for the ego car without reasons."},
+                {"from": 'gpt',
+                "value": "Here is the planning trajectory <waypoint_ego>"}]
+            ]
+            # Planning QA has no ground truth answer in this format
+            gt_answers.append("")
+
+        # Store ground truth answers for evaluation
+        results['vqa_gt_answers'] = gt_answers
+
+        # Store question labels (for matching with generated answers)
+        vlm_labels = [anno[0]['value'] for anno in sources]
+
+        # Tokenize
+        if self.use_gen_token:
+            vqa_anno = [item for pair in sources for item in pair]
+            num_new_tokens = self.tokenizer.add_tokens(["<waypoint_ego>"], special_tokens=True)
+            vqa_anno[0]['value'] = DEFAULT_IMAGE_TOKEN + '\n' + prompt + vqa_anno[0]['value']
+        else:
+            vqa_anno = [item for pair in sources for item in pair]
+            vqa_anno[0]['value'] = DEFAULT_IMAGE_TOKEN + '\n' + prompt + vqa_anno[0]['value']
+
+        vqa_converted = preprocess(sources, self.tokenizer, has_image=True, training_mode=False, only_one_system_prompt=True)
+        input_ids = vqa_converted['input_ids']
+
+        results['input_ids'] = input_ids
+        results['vlm_labels'] = vlm_labels
+
         return results
 
     def __repr__(self):
