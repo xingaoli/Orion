@@ -174,3 +174,4 @@ adzoo/orion/analysis_tools/.env
 
 # custom config
 adzoo/orion/train.sh
+adzoo/orion/test.sh
