@@ -171,3 +171,6 @@ adzoo/orion/configs/*.py
 
 # Analysis tools environment variables
 adzoo/orion/analysis_tools/.env
+
+# custom config
+adzoo/orion/train.sh

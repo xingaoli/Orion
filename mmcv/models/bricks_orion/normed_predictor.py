@@ -88,5 +88,5 @@ class NormedConv2d(nn.Conv2d):
 
 # Delayed registration to avoid circular import
 def _register_normed_linear():
-    from ..utils.builder import LINEAR_LAYERS
+    from ..builder import LINEAR_LAYERS
     LINEAR_LAYERS.register_module(name='NormedLinear')(NormedLinear)
