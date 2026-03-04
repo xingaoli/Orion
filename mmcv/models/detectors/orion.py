@@ -999,8 +999,13 @@ class Orion(MVXTwoStageDetector):
             result_dict['metric_results'] = metric_dict
             # print(result_dict['metric_results']['fut_valid_flag']) for debug
         bbox_list[0]['text_out'] = generated_text
+        print(f'\n[DEBUG orion.py] generated_text has {len(generated_text)} QA pairs')
+        for i, qa in enumerate(generated_text[:3]):  # 打印前3个QA对
+            print(f'  [{i}] Q: {qa["Q"][:100] if len(qa["Q"]) > 100 else qa["Q"]}...')
+            print(f'      A: {qa["A"][0][:100] if len(qa["A"][0]) > 100 else qa["A"][0]}...')
+        breakpoint()  # DEBUG: 检查 generated_text 的内容
         bbox_list[0]['pts_bbox'].update(lane_results[0])
-       
+
         return bbox_list
 
     def norm_odo(self, odo_info_fut):

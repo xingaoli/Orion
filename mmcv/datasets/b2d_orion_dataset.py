@@ -732,10 +732,20 @@ class B2DOrionDataset(Custom3DDataset):
         else:
             # should take the inner dict out of 'pts_bbox' or 'img_bbox' dict
             result_files = dict()
+            # DEBUG: 检查是否有 text_out
+            text_out_data = None
             for name in results[0]:
                 if name == 'metric_results':
                     continue
                 if name == 'text_out':
+                    breakpoint()  # DEBUG: 检查 text_out 数据
+                    text_out_data = [out.get('text_out', []) for out in results]
+                    print(f'\n[DEBUG] Found text_out in {len([x for x in text_out_data if x])} results')
+                    # 打印第一个非空的 text_out 示例
+                    for i, td in enumerate(text_out_data):
+                        if td:
+                            print(f'[DEBUG] Example text_out from result[{i}]: {td[:2] if len(td) > 2 else td}')  # 只打印前2个QA对
+                            break
                     continue
                 if name == 'sample_idx':
                     continue
@@ -750,6 +760,30 @@ class B2DOrionDataset(Custom3DDataset):
                 tmp_file_ = osp.join(jsonfile_prefix, name)
                 result_files.update(
                     {name: self._format_bbox(results_, tmp_file_, sample_idx=sample_idx)})
+
+            # Save text_out data to JSON file
+            if text_out_data is not None:
+                import json
+
+                # Convert non-serializable types (like tensors) to lists/strings
+                def convert_to_serializable(obj):
+                    if isinstance(obj, torch.Tensor):
+                        return obj.cpu().tolist() if obj.numel() > 1 else obj.cpu().item()
+                    elif isinstance(obj, np.ndarray):
+                        return obj.tolist()
+                    elif isinstance(obj, list):
+                        return [convert_to_serializable(item) for item in obj]
+                    elif isinstance(obj, dict):
+                        return {k: convert_to_serializable(v) for k, v in obj.items()}
+                    else:
+                        return obj
+
+                serializable_data = convert_to_serializable(text_out_data)
+                text_out_file = osp.join(jsonfile_prefix, 'text_out_results.json')
+                with open(text_out_file, 'w') as f:
+                    json.dump(serializable_data, f, indent=2, ensure_ascii=False)
+                print(f'\n[DEBUG] text_out data saved to: {text_out_file}')
+
         return result_files, tmp_dir
 
     def _evaluate_single(self,

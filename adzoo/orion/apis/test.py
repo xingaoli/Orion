@@ -83,6 +83,12 @@ def custom_multi_gpu_test(model, data_loader, tmpdir=None, gpu_collect=False):
                     break
 
             result = model(data,return_loss=False)
+            # 打印第一个结果的 keys，用于调试
+            if result and len(result) > 0:
+                print(f'\n[DEBUG test.py] result[0] keys: {list(result[0].keys())}')
+                if 'text_out' in result[0]:
+                    print(f'[DEBUG test.py] Found text_out in result[0] with {len(result[0]["text_out"])} QA pairs')
+            breakpoint()  # DEBUG: 检查 model 返回的 result，看看是否有 text_out
             # encode mask results
             if isinstance(result, dict):
                 if 'bbox_results' in result.keys():
@@ -117,6 +123,7 @@ def custom_multi_gpu_test(model, data_loader, tmpdir=None, gpu_collect=False):
         else:
             mask_results = None
 
+    breakpoint()  # DEBUG: 检查最终返回的 bbox_results 是否包含 text_out
     return {'bbox_results': bbox_results, 'mask_results': mask_results}
 
 
