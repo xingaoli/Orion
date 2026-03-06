@@ -125,7 +125,7 @@ class Orion(MVXTwoStageDetector):
                              pts_middle_encoder, pts_fusion_layer,
                              img_backbone, pts_backbone, img_neck, pts_neck,
                              pts_bbox_head, img_roi_head, img_rpn_head,
-                             train_cfg, test_cfg, pretrained)
+                             train_cfg, test_cfg, pretrained) # build backbone and bbox_head
         self.save_path = save_path
         self.mix_qa_training = mix_qa_training
         self.grid_mask = GridMask(True, True, rotate=1, offset=False, ratio=0.5, mode=1, prob=0.7)
@@ -156,12 +156,13 @@ class Orion(MVXTwoStageDetector):
             self.map_head.query_pos = self.query_pos
             self.map_head.time_embedding = self.time_embedding
             self.map_head.ego_pose_pe = self.ego_pose_pe
-
+        # if we change the llm, the tokenizer also need be changed to corresponding's
+        # note: datasets have a deependent tokenizer, not share this, also need be changed
         if tokenizer is not None:
             self.tokenizer =  AutoTokenizer.from_pretrained(tokenizer,
                                         model_max_length=2048,
                                         padding_side="right",
-                                        use_fast=False,
+                                        use_fast=True,
                                         )
             self.tokenizer.pad_token = self.tokenizer.unk_token
         else:
@@ -169,7 +170,7 @@ class Orion(MVXTwoStageDetector):
         
         self.position_range = nn.Parameter(torch.tensor(
             position_range), requires_grad=False)
-        
+        # Discretize depth values, with LID being linearly increasing and non-LID using uniform sampling.
         if LID:
             index  = torch.arange(start=0, end=depth_num, step=1).float()
             index_1 = index + 1
@@ -192,10 +193,17 @@ class Orion(MVXTwoStageDetector):
         self.qa_pretrain = qa_pretrain
         if lm_head is not None:
             lm_kwargs = dict(use_gen_token=use_gen_token,use_critical_qa=use_critical_qa)
+<<<<<<< HEAD
             # llavallama中没有重写load_model方法，调用的就是transformers中llama的load_model方法
             # 因此这里只会加载ckpt/pretrain_qformer里边llama的权重信息; 其他模块的参数需要额外加载，这就是为啥又给了个eva02_petr_proj的原因
+=======
+            # 这里由于llava的init和llama几乎完全一致，也不包含vision部分；因此这里调用from_pretrain就只会加载ckpt/pretrain_qformer
+            # 里边llama部分的权重信息; 其他模块的预训练参数需要额外加载，这就是为啥又给了个eva_vit_02_large_patch14_640的原因
+>>>>>>> 8474dbe (4090 local modify update)
             self.lm_head = load_model(lm_head, use_lora, frozen, lm_kwargs, fp16_infer)
+
         if use_gen_token:
+            # stage2和stage3才需要，stage1相当于qa数据微调，不需要轨迹信息
             add_special_token([EGO_WAYPOINT_TOKEN], tokenizer = self.tokenizer, model = self.lm_head)
             self.lm_head.config.waypoint_token_idx = self.tokenizer(EGO_WAYPOINT_TOKEN, add_special_tokens=False).input_ids[0]
         
@@ -497,6 +505,16 @@ class Orion(MVXTwoStageDetector):
         img_metas = [img_meta[0] for img_meta in img_metas]
 
         data['img_feats'] = self.extract_feat(data['img'])
+
+        # def check_nan(tensor, name):
+        #     if torch.isnan(tensor).any():
+        #         print(f'[DEBUG] 发现 nan 在: {name}')
+        #     if torch.isinf(tensor).any():
+        #         print(f'[DEBUG] 发现 inf 在: {name}')
+    
+        # check_nan(gt_bboxes_3d, 'model_output')
+        # 可以添加更多关键层的检查
+
         losses = self.forward_pts_train(gt_bboxes_3d, gt_labels_3d, gt_attr_labels,map_gt_bboxes_3d, map_gt_labels_3d, img_metas,input_ids, vlm_labels, vlm_attn_mask, ego_fut_trajs,**data)
 
         return losses
@@ -964,6 +982,7 @@ class Orion(MVXTwoStageDetector):
                 lane_results[0]['ego_fut_preds'] = torch.nan_to_num(ego_fut_preds_offset)
                 lane_results[0]['ego_fut_cmd'] = data['ego_fut_cmd']
                 lane_results[0]['ego_fut_preds_6mode'] = torch.nan_to_num(ego_fut_preds_6mode)
+<<<<<<< HEAD
 
                 if os.getenv('DEBUG_SHOW_PRED', None) == "1":
                     show_dir = os.getenv('DEBUG_SHOW_PRED_DIR', None)
@@ -976,6 +995,8 @@ class Orion(MVXTwoStageDetector):
                         waypoint=ego_fut_preds.unsqueeze(0).unsqueeze(0), waypoint_inactive=ego_fut_preds_inactive, bbox_result=bbox_list, 
                         lane_result=lane_results, metric_dict=metric_dict, use_gt=False, show_dir=show_dir, generated_text=None)
                     lane_results[0]['result_vis'] = dict(img_to_show=img_to_show, img_bev=img_bev, qa_img=qa_img)
+=======
+>>>>>>> 8474dbe (4090 local modify update)
 
             else:
                 metric_dict.update({'fut_valid_flag': False})

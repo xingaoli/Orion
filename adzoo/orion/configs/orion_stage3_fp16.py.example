@@ -303,10 +303,10 @@ model = dict(
 )
 
 dataset_type = "B2DOrionDataset"
-data_root = "data/bench2drive"
-info_root = "data/infos"
-map_root = "data/bench2drive/maps"
-map_file = "data/infos/b2d_map_infos.pkl"
+data_root = "data/bench2drive_full/bench2drive"
+info_root = "data/bench2drive_full/infos"
+map_root = "data/bench2drive_full/bench2drive/maps"
+map_file = "data/bench2drive_full/infos/b2d_map_infos.pkl"
 
 file_client_args = dict(backend="disk")
 ann_file_test=info_root + f"/b2d_infos_val.pkl"

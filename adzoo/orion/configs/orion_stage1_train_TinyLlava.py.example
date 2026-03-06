@@ -569,4 +569,4 @@ log_config = dict(interval=10, hoks=[dict(type="TextLoggerHook"), dict(type="Ten
 
 load_from='ckpts/eva_vit_02_large_patch16_640.pth'
 resume_from=None
-use_fsdp = False
+use_fsdp = False # 暂时没有实现成功

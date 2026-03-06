@@ -12,6 +12,7 @@ import mmcv
 import os
 import time
 import torch
+# torch.autograd.set_detect_anomaly(True)  # 这行代码会显著降低训练速度，但能精确定位错误
 import warnings
 from mmcv import Config, DictAction
 from mmcv.utils import get_dist_info, init_dist
