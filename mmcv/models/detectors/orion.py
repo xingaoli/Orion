@@ -193,13 +193,8 @@ class Orion(MVXTwoStageDetector):
         self.qa_pretrain = qa_pretrain
         if lm_head is not None:
             lm_kwargs = dict(use_gen_token=use_gen_token,use_critical_qa=use_critical_qa)
-<<<<<<< HEAD
             # llavallama中没有重写load_model方法，调用的就是transformers中llama的load_model方法
             # 因此这里只会加载ckpt/pretrain_qformer里边llama的权重信息; 其他模块的参数需要额外加载，这就是为啥又给了个eva02_petr_proj的原因
-=======
-            # 这里由于llava的init和llama几乎完全一致，也不包含vision部分；因此这里调用from_pretrain就只会加载ckpt/pretrain_qformer
-            # 里边llama部分的权重信息; 其他模块的预训练参数需要额外加载，这就是为啥又给了个eva_vit_02_large_patch14_640的原因
->>>>>>> 8474dbe (4090 local modify update)
             self.lm_head = load_model(lm_head, use_lora, frozen, lm_kwargs, fp16_infer)
 
         if use_gen_token:
@@ -982,21 +977,6 @@ class Orion(MVXTwoStageDetector):
                 lane_results[0]['ego_fut_preds'] = torch.nan_to_num(ego_fut_preds_offset)
                 lane_results[0]['ego_fut_cmd'] = data['ego_fut_cmd']
                 lane_results[0]['ego_fut_preds_6mode'] = torch.nan_to_num(ego_fut_preds_6mode)
-<<<<<<< HEAD
-
-                if os.getenv('DEBUG_SHOW_PRED', None) == "1":
-                    show_dir = os.getenv('DEBUG_SHOW_PRED_DIR', None)
-                    ego_fut_trajs_show = None
-                    if 'ego_fut_trajs' in data:
-                        ego_fut_trajs_show = data['ego_fut_trajs']
-                    if not self.use_gen_token:
-                        ego_fut_preds_inactive = None
-                    img_to_show, img_bev, qa_img = self.show_results(data['img'].unsqueeze(0), img_metas, data, ego_fut_trajs=ego_fut_trajs_show,
-                        waypoint=ego_fut_preds.unsqueeze(0).unsqueeze(0), waypoint_inactive=ego_fut_preds_inactive, bbox_result=bbox_list, 
-                        lane_result=lane_results, metric_dict=metric_dict, use_gt=False, show_dir=show_dir, generated_text=None)
-                    lane_results[0]['result_vis'] = dict(img_to_show=img_to_show, img_bev=img_bev, qa_img=qa_img)
-=======
->>>>>>> 8474dbe (4090 local modify update)
 
             else:
                 metric_dict.update({'fut_valid_flag': False})
