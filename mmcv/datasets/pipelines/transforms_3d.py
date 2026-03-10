@@ -517,7 +517,7 @@ class CustomCollect3D(object):
                             'pcd_scale_factor', 'pcd_rotation', 'pts_filename',
                             'transformation_3d_flow', 'scene_token',
                             'can_bus','folder','frame_idx','vlm_labels', 'lidar2ego',
-                            'traffic_state_mask', 'traffic_state',
+                            'traffic_state_mask', 'traffic_state', 'vqa_gt_answers'
                             )):
         # TODO(yzj) bevformer meta_keys has lidar2cam
         self.keys = keys
@@ -1244,62 +1244,6 @@ class LoadAnnoatationCriticalVQATest():
                         ]
                 )
 
-        if "custom" in self.load_type:
-            sources.append(
-                    [
-                        {"from": 'human',
-                        "value": 'What can be observed?'},
-                        {"from": 'gpt',
-                        "value": ""}
-                        ]
-                )
-            
-            sources.append(
-                    [
-                        {"from": 'human',
-                        "value": 'Which objects in the scene are critical?'},
-                        {"from": 'gpt',
-                        "value": ""}
-                        ]
-                )
-            
-            sources.append(
-                    [
-                        {"from": 'human',
-                        "value": 'Please describe your driving behavior.'},
-                        {"from": 'gpt',
-                        "value": ""}
-                        ]
-                )
-
-            # sources.append(
-            #         [
-            #             {"from": 'human',
-            #             "value": ' '},
-            #             {"from": 'gpt',
-            #             "value": ""}
-            #             ]
-            #     )
-            
-            # sources.append(
-            #         [
-            #             {"from": 'human',
-            #             "value": ' '},
-            #             {"from": 'gpt',
-            #             "value": ""}
-            #             ]
-            #     )
-            
-            # sources.append(
-            #         [
-            #             {"from": 'human',
-            #             "value": ' '},
-            #             {"from": 'gpt',
-            #             "value": ""}
-            #             ]
-            #     )
-            
-
         return sources  
     
 
@@ -1552,7 +1496,8 @@ class LoadAnnoatationB2DVLVQAEval():
             gt_answers.append("")
 
         # Store ground truth answers for evaluation
-        results['vqa_gt_answers'] = gt_answers
+        from mmcv.parallel import DataContainer
+        results['vqa_gt_answers'] = DataContainer(gt_answers, cpu_only=True)
 
         # Store question labels (for matching with generated answers)
         vlm_labels = [anno[0]['value'] for anno in sources]

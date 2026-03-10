@@ -732,20 +732,10 @@ class B2DOrionDataset(Custom3DDataset):
         else:
             # should take the inner dict out of 'pts_bbox' or 'img_bbox' dict
             result_files = dict()
-            # DEBUG: 检查是否有 text_out
-            text_out_data = None
             for name in results[0]:
                 if name == 'metric_results':
                     continue
                 if name == 'text_out':
-                    breakpoint()  # DEBUG: 检查 text_out 数据
-                    text_out_data = [out.get('text_out', []) for out in results]
-                    print(f'\n[DEBUG] Found text_out in {len([x for x in text_out_data if x])} results')
-                    # 打印第一个非空的 text_out 示例
-                    for i, td in enumerate(text_out_data):
-                        if td:
-                            print(f'[DEBUG] Example text_out from result[{i}]: {td[:2] if len(td) > 2 else td}')  # 只打印前2个QA对
-                            break
                     continue
                 if name == 'sample_idx':
                     continue
@@ -760,29 +750,6 @@ class B2DOrionDataset(Custom3DDataset):
                 tmp_file_ = osp.join(jsonfile_prefix, name)
                 result_files.update(
                     {name: self._format_bbox(results_, tmp_file_, sample_idx=sample_idx)})
-
-            # Save text_out data to JSON file
-            if text_out_data is not None:
-                import json
-
-                # Convert non-serializable types (like tensors) to lists/strings
-                def convert_to_serializable(obj):
-                    if isinstance(obj, torch.Tensor):
-                        return obj.cpu().tolist() if obj.numel() > 1 else obj.cpu().item()
-                    elif isinstance(obj, np.ndarray):
-                        return obj.tolist()
-                    elif isinstance(obj, list):
-                        return [convert_to_serializable(item) for item in obj]
-                    elif isinstance(obj, dict):
-                        return {k: convert_to_serializable(v) for k, v in obj.items()}
-                    else:
-                        return obj
-
-                serializable_data = convert_to_serializable(text_out_data)
-                text_out_file = osp.join(jsonfile_prefix, 'text_out_results.json')
-                with open(text_out_file, 'w') as f:
-                    json.dump(serializable_data, f, indent=2, ensure_ascii=False)
-                print(f'\n[DEBUG] text_out data saved to: {text_out_file}')
 
         return result_files, tmp_dir
 
@@ -950,6 +917,54 @@ class B2DOrionDataset(Custom3DDataset):
         if show:
             self.show(results, out_dir, pipeline=pipeline)
         return results_dict
+
+    def evaluate_vqa(self, vqa_results):
+        """Evaluate VQA results using text similarity metrics.
+        
+        Args:
+            vqa_results: List of model outputs, each containing 'text_out' with 
+                        list of {'Q': question, 'A': answer, 'gt': ground_truth} dicts.
+        
+        Returns:
+            dict: Evaluation results with various similarity metrics.
+        """
+        from adzoo.orion.eval.vqa_evaluator import evaluate_vqa_results
+        
+        # Convert vqa_results to the expected format
+        # vqa_results is a list of lists, where each inner list contains dicts
+        # with 'Q', 'A', 'gt' keys for each question
+        formatted_results = []
+        
+        for sample_outputs in vqa_results:
+            if isinstance(sample_outputs, dict) and 'text_out' in sample_outputs:
+                # Extract text_out from dict format
+                sample_data = sample_outputs['text_out']
+            else:
+                sample_data = sample_outputs
+            
+            # sample_data should be a list of dicts with Q, A, gt keys
+            if isinstance(sample_data, list) and len(sample_data) > 0:
+                formatted_sample = []
+                for item in sample_data:
+                    if isinstance(item, dict):
+                        # Ensure the format is correct
+                        formatted_item = {
+                            'Q': item.get('Q', ''),
+                            'A': item.get('A', item.get('pred', '')),
+                            'gt': item.get('gt', item.get('answer', ''))
+                        }
+                        formatted_sample.append(formatted_item)
+                if formatted_sample:
+                    formatted_results.append(formatted_sample)
+        
+        if not formatted_results:
+            return {'error': 'No valid VQA results to evaluate'}
+        
+        # Run evaluation
+        eval_results = evaluate_vqa_results(formatted_results, verbose=True)
+        
+        return eval_results
+
 
 def output_to_nusc_box(detection):
     """Convert the output to the box class in the nuScenes.
