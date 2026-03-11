@@ -65,16 +65,16 @@ def custom_multi_gpu_test(model, data_loader, tmpdir=None, gpu_collect=False):
     # random select some sample from this senario to test
     # use one gpu, multi gpu may cause error!
     is_random_select = False
-    is_sequence_select = True
+    is_sequence_select = False
 
     random_list = None
     if is_random_select:
         select_idx = 0
-        select_num = 10
+        select_num = 100
         random_list = np.sort(random.sample(range(len(data_loader)), select_num))
     if is_sequence_select:
         select_idx = 0
-        select_num = 10
+        select_num = 100
         random_list = np.arange(select_num)
     
     for i, data in enumerate(data_loader):

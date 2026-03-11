@@ -1081,6 +1081,9 @@ class LoadAnnoatationVQA():
             sources += online_sources
             # Load extra QAs from Bench2Drive-VL-mini
             extra_sources = self.load_extra_vqa(results)
+            # Randomly sample 6 from Bench2Drive-VL-mini
+            if len(extra_sources) > 6:
+                extra_sources = self.r_random_generator.choice(extra_sources, size=6, replace=False).tolist()
             sources += extra_sources
         
         if self.use_gen_token:
@@ -1496,8 +1499,7 @@ class LoadAnnoatationB2DVLVQAEval():
             gt_answers.append("")
 
         # Store ground truth answers for evaluation
-        from mmcv.parallel import DataContainer
-        results['vqa_gt_answers'] = DataContainer(gt_answers, cpu_only=True)
+        results['vqa_gt_answers'] = gt_answers
 
         # Store question labels (for matching with generated answers)
         vlm_labels = [anno[0]['value'] for anno in sources]

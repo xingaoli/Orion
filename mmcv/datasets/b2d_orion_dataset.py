@@ -928,7 +928,7 @@ class B2DOrionDataset(Custom3DDataset):
         Returns:
             dict: Evaluation results with various similarity metrics.
         """
-        from adzoo.orion.eval.vqa_evaluator import evaluate_vqa_results
+        from tools.eval_qa.vqa_evaluator import evaluate_vqa_results
         
         # Convert vqa_results to the expected format
         # vqa_results is a list of lists, where each inner list contains dicts
