@@ -877,6 +877,8 @@ class B2DOrionDataset(Custom3DDataset):
         Returns:
             dict[str, float]: Results of each evaluation metric.
         """
+        if isinstance(results, dict):
+            results = results['bbox_results']
 
         result_files, tmp_dir = self.format_results(results, jsonfile_prefix)
         # NOTE: print planning metric
@@ -910,6 +912,44 @@ class B2DOrionDataset(Custom3DDataset):
             results_dict.update(ret_dict)
         elif isinstance(result_files, str):
             results_dict = self._evaluate_single(result_files, metric=metric, map_metric=map_metric)
+
+        text_out = [i['text_out']for i in results]
+        vqa_eval_results = self.evaluate_vqa(text_out)
+
+        # Save text_out and vqa_eval_results to JSON
+        if jsonfile_prefix is not None:
+            import json
+            
+            def convert_numpy(obj):
+                """Convert numpy types to Python native types."""
+                if isinstance(obj, np.ndarray):
+                    return obj.tolist()
+                elif isinstance(obj, (np.float32, np.float64)):
+                    return float(obj)
+                elif isinstance(obj, (np.int32, np.int64)):
+                    return int(obj)
+                elif isinstance(obj, dict):
+                    return {k: convert_numpy(v) for k, v in obj.items()}
+                elif isinstance(obj, list):
+                    return [convert_numpy(v) for v in obj]
+                return obj
+            
+            # Build output path: 'output' + jsonfile_prefix
+            output_dir = osp.join('output', jsonfile_prefix)
+            mkdir_or_exist(output_dir)
+            
+            # Save text_out (already strings, no numpy conversion needed)
+            text_out_path = osp.join(output_dir, 'text_out.json')
+            with open(text_out_path, 'w', encoding='utf-8') as f:
+                json.dump(text_out, f, indent=2, ensure_ascii=False)
+            print(f'text_out saved to: {text_out_path}')
+            
+            # Save vqa_eval_results (convert numpy types to Python)
+            vqa_eval_path = osp.join(output_dir, 'vqa_eval_results.json')
+            vqa_eval_clean = convert_numpy(vqa_eval_results)
+            with open(vqa_eval_path, 'w', encoding='utf-8') as f:
+                json.dump(vqa_eval_clean, f, indent=2, ensure_ascii=False)
+            print(f'vqa_eval_results saved to: {vqa_eval_path}')
 
         if tmp_dir is not None:
             tmp_dir.cleanup()

@@ -1085,7 +1085,7 @@ class LoadAnnoatationVQA():
             if len(extra_sources) > 6:
                 extra_sources = self.r_random_generator.choice(extra_sources, size=6, replace=False).tolist()
             sources += extra_sources
-        
+            
         if self.use_gen_token:
             planning_qa = [
                 [{"from": 'human',

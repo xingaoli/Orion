@@ -233,7 +233,6 @@ def main():
 
             print(dataset.evaluate(outputs['bbox_results'], **eval_kwargs))
             
-            print(dataset.evaluate_vqa([i['text_out']for i in outputs['bbox_results']]))
 
         # # # NOTE: record to json
         # json_path = args.json_dir
