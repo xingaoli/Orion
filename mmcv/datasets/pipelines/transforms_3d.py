@@ -1079,12 +1079,16 @@ class LoadAnnoatationVQA():
             prompt = f"You are driving a car."
             online_sources = self.online_vqa(results) # add online vqa
             sources += online_sources
+            print("chat-b2d qa data num:", len(sources))
             # Load extra QAs from Bench2Drive-VL-mini
             extra_sources = self.load_extra_vqa(results)
             # Randomly sample 6 from Bench2Drive-VL-mini
+            print("bench2drive-VL qa data num:", len(extra_sources))
             if len(extra_sources) > 6:
                 extra_sources = self.r_random_generator.choice(extra_sources, size=6, replace=False).tolist()
+            print("sample bench2drive-VL qa data num:", len(extra_sources))
             sources += extra_sources
+            print("all qa data num:", len(sources))
             
         if self.use_gen_token:
             planning_qa = [

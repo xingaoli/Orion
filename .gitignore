@@ -169,6 +169,9 @@ distributed
 # Config files (use .example versions in repo)
 adzoo/orion/configs/*.py
 
+# local config
+adzoo/orion/configs_local
+
 # Analysis tools environment variables
 adzoo/orion/analysis_tools/.env
 
